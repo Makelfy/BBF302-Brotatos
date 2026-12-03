@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{% block title %}Brotatos{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='sandbox.css') }}" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="{{ url_for('home') }}"><strong>Brotatos</strong></a>
+        <a href="{{ url_for('organizers.list_page') }}">Organizers</a>
+        {% if current_user %}
+          <a href="{{ url_for('organizers.following_page') }}">Following</a>
+          <a href="{{ url_for('organizers.my_profile_page') }}">My Organizer Profile</a>
+          {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('organizers.admin_queue_page') }}">Admin Verification</a>
+          {% endif %}
+        {% else %}
+          <a href="{{ url_for('organizers.login_page') }}">Login</a>
+        {% endif %}
+      </nav>
+
+      <div class="actions">
+        <form class="user-switcher" method="post" action="{{ url_for('organizers.switch_user') }}">
+          <label for="dev-user-select" style="margin: 0; font-weight: 400;">Act as:</label>
+          <select id="dev-user-select" name="user_id" onchange="this.form.submit()">
+            <option value="">Visitor (not signed in)</option>
+            {% for u in switchable_users %}
+              <option value="{{ u.user_id }}" {% if current_user and current_user.user_id == u.user_id %}selected{% endif %}>
+                {{ u.full_name }} [{{ u.role }}] — {{ u.email }}
+              </option>
+            {% endfor %}
+          </select>
+        </form>
+        {% if current_user %}
+          <form method="post" action="{{ url_for('organizers.logout_action') }}" style="margin: 0;">
+            <button type="submit" class="btn-secondary">Logout</button>
+          </form>
+        {% endif %}
+      </div>
+    </header>
+
+    <main>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

@@ -1,11 +1,25 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8"/>
-    <title>Homepage | Brotatos</title>
-    <link rel="stylesheet" href="/static/sandbox.css"/>
-  </head>
-  <body>
+{% extends "base.html" %}
+{% block title %}Homepage | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
     <h1>Welcome to Brotatos</h1>
-  </body>
-</html>
+    <p>Local Event Discovery &amp; Ticketing Platform (Flask + PostgreSQL raw SQL).</p>
+    {% if db_status %}
+      <p><strong>Database:</strong> <span class="badge badge-verified">Connected</span> {{ db_status }}</p>
+    {% else %}
+      <p><strong>Database:</strong> <span class="badge badge-suspended">Error</span> {{ db_error }}</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Organizer Profile &amp; Follow CRUD (FR-03, FR-07)</h2>
+    <ul>
+      <li><a href="{{ url_for('organizers.list_page') }}">Browse Verified Organizers &amp; Follower Counts</a> (Follow / Unfollow)</li>
+      <li><a href="{{ url_for('organizers.following_page') }}">Organizers I Follow</a> (newest first)</li>
+      <li><a href="{{ url_for('organizers.my_profile_page') }}">Apply / Edit / Withdraw My Organizer Profile</a></li>
+      <li><a href="{{ url_for('organizers.admin_queue_page') }}">Admin Verification Queue</a> <span class="muted">(sign in as admin)</span></li>
+      <li><a href="{{ url_for('organizers.login_page') }}">Sign In</a> <span class="muted">(or use the top-bar switcher)</span></li>
+    </ul>
+  </div>
+{% endblock %}
