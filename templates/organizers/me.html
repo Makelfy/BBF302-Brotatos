@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}My Organizer Profile | Brotatos{% endblock %}
+
+{% block content %}
+  {% if not profile %}
+    <div class="card">
+      <h1>Apply to Become an Organizer</h1>
+      <p class="muted">Submits a new <code>organizer_profile</code> row with <code>status = 'pending'</code> for <strong>{{ current_user.full_name }}</strong>.</p>
+
+      <form method="post" action="{{ url_for('organizers.apply_action') }}">
+        <label for="display_name">Display Name *</label>
+        <input id="display_name" name="display_name" type="text" maxlength="100" required />
+
+        <label for="bio">Bio</label>
+        <textarea id="bio" name="bio" rows="3"></textarea>
+
+        <label for="contact_email">Contact Email</label>
+        <input id="contact_email" name="contact_email" type="email" maxlength="255" placeholder="info@example.com" />
+
+        <label for="website">Website</label>
+        <input id="website" name="website" type="url" maxlength="255" placeholder="https://example.com" />
+
+        <div style="margin-top: 1rem;">
+          <button type="submit">Submit Application</button>
+        </div>
+      </form>
+    </div>
+  {% else %}
+    <div class="card">
+      <h1>My Organizer Profile</h1>
+      <p>
+        <strong>Status:</strong>
+        <span class="badge badge-{{ profile.status }}">{{ profile.status }}</span>
+        <span class="muted" style="margin-left: 0.5rem;">
+          <strong>{{ follower_count }}</strong> follower{{ "" if follower_count == 1 else "s" }}
+        </span>
+        {% if profile.verified_at %}
+          <span class="muted">
+            · verified {{ profile.verified_at.strftime('%Y-%m-%d %H:%M UTC') }}
+            {% if profile.verified_by_name %}by {{ profile.verified_by_name }}{% endif %}
+          </span>
+        {% endif %}
+      </p>
+
+      <form method="post" action="{{ url_for('organizers.edit_own_action') }}">
+        <label for="display_name">Display Name *</label>
+        <input id="display_name" name="display_name" type="text" maxlength="100" value="{{ profile.display_name }}" required />
+
+        <label for="bio">Bio</label>
+        <textarea id="bio" name="bio" rows="3">{{ profile.bio or '' }}</textarea>
+
+        <label for="contact_email">Contact Email</label>
+        <input id="contact_email" name="contact_email" type="email" maxlength="255" value="{{ profile.contact_email or '' }}" />
+
+        <label for="website">Website</label>
+        <input id="website" name="website" type="url" maxlength="255" value="{{ profile.website or '' }}" />
+
+        <div style="margin-top: 1rem;">
+          <button type="submit">Save Changes</button>
+        </div>
+      </form>
+
+      {% if profile.status == 'pending' %}
+        <hr style="margin: 1.5rem 0; border: 0; border-top: 1px solid #e2e8f0;" />
+        <form method="post" action="{{ url_for('organizers.withdraw_action') }}">
+          <p class="muted">Your application is still pending. You can withdraw (delete) it before admin review.</p>
+          <button type="submit" class="btn-danger">Withdraw Pending Application</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ profile.display_name }} | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="actions" style="justify-content: space-between;">
+      <div>
+        <h1 style="margin: 0 0 0.25rem 0;">{{ profile.display_name }}</h1>
+        <span class="badge badge-{{ profile.status }}">{{ profile.status }}</span>
+        <span class="muted" style="margin-left: 0.5rem;">
+          <strong>{{ follower_count }}</strong> follower{{ "" if follower_count == 1 else "s" }}
+        </span>
+      </div>
+
+      {% if current_user and current_user.user_id != profile.organizer_id and profile.status == 'verified' %}
+        {% if following %}
+          <form method="post" action="{{ url_for('organizers.unfollow_action', organizer_id=profile.organizer_id) }}">
+            <button type="submit" class="btn-secondary">Unfollow</button>
+          </form>
+        {% else %}
+          <form method="post" action="{{ url_for('organizers.follow_action', organizer_id=profile.organizer_id) }}">
+            <button type="submit">Follow</button>
+          </form>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    {% if profile.bio %}
+      <p style="margin-top: 1rem;">{{ profile.bio }}</p>
+    {% endif %}
+
+    <p class="muted">
+      {% if profile.contact_email %}Contact: {{ profile.contact_email }}{% endif %}
+      {% if profile.contact_email and profile.website %} · {% endif %}
+      {% if profile.website %}Website: <a href="{{ profile.website }}" target="_blank" rel="noopener">{{ profile.website }}</a>{% endif %}
+    </p>
+
+    {% if profile.verified_at %}
+      <p class="muted">
+        Verified on {{ profile.verified_at.strftime('%Y-%m-%d %H:%M UTC') }}
+        {% if profile.verified_by_name %}by {{ profile.verified_by_name }}{% endif %}
+      </p>
+    {% endif %}
+
+    <p><a href="{{ url_for('organizers.list_page') }}">&larr; Back to Organizers</a></p>
+  </div>
+{% endblock %}

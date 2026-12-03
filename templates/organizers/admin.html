@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Admin Organizer Verification | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>Pending Organizer Applications</h1>
+    <p class="muted">Ordered oldest application first (<code>ORDER BY applied_at ASC</code>). Approving updates <code>organizer_profile</code> and <code>users.role = 'organizer'</code> in one transaction.</p>
+
+    {% if pending %}
+      <table>
+        <thead>
+          <tr>
+            <th>Applied At</th>
+            <th>Display Name</th>
+            <th>Applicant</th>
+            <th>Contact</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app_row in pending %}
+            <tr>
+              <td>{{ app_row.applied_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>
+                <strong>{{ app_row.display_name }}</strong>
+                {% if app_row.bio %}<div class="muted">{{ app_row.bio }}</div>{% endif %}
+              </td>
+              <td>{{ app_row.full_name }}<div class="muted">{{ app_row.email }}</div></td>
+              <td>{{ app_row.contact_email or "—" }}</td>
+              <td>
+                <div class="actions">
+                  <form method="post" action="{{ url_for('organizers.admin_approve_action', organizer_id=app_row.organizer_id) }}">
+                    <button type="submit">Approve</button>
+                  </form>
+                  <form method="post" action="{{ url_for('organizers.admin_suspend_action', organizer_id=app_row.organizer_id) }}">
+                    <button type="submit" class="btn-danger">Suspend</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No pending applications right now.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>All Organizer Profiles</h2>
+    {% if all_profiles %}
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Display Name</th>
+            <th>User</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for org in all_profiles %}
+            <tr>
+              <td>{{ org.organizer_id }}</td>
+              <td>
+                <a href="{{ url_for('organizers.detail_page', organizer_id=org.organizer_id) }}">
+                  {{ org.display_name }}
+                </a>
+              </td>
+              <td>{{ org.user_full_name }} <span class="muted">({{ org.user_email }})</span></td>
+              <td><span class="badge badge-{{ org.status }}">{{ org.status }}</span></td>
+              <td>
+                <div class="actions">
+                  {% if org.status != 'verified' %}
+                    <form method="post" action="{{ url_for('organizers.admin_approve_action', organizer_id=org.organizer_id) }}">
+                      <button type="submit">Approve</button>
+                    </form>
+                  {% endif %}
+                  {% if org.status != 'suspended' %}
+                    <form method="post" action="{{ url_for('organizers.admin_suspend_action', organizer_id=org.organizer_id) }}">
+                      <button type="submit" class="btn-danger">Suspend</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No organizer profiles exist yet.</p>
+    {% endif %}
+  </div>
+{% endblock %}

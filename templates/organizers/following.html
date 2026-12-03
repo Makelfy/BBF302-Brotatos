@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Following | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>Organizers I Follow</h1>
+    <p class="muted">Ordered newest follow first (<code>ORDER BY followed_at DESC</code>).</p>
+
+    {% if followed %}
+      <table>
+        <thead>
+          <tr>
+            <th>Organizer</th>
+            <th>Followers</th>
+            <th>Followed At</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for org in followed %}
+            <tr>
+              <td>
+                <a href="{{ url_for('organizers.detail_page', organizer_id=org.organizer_id) }}">
+                  <strong>{{ org.display_name }}</strong>
+                </a>
+                {% if org.bio %}<div class="muted">{{ org.bio }}</div>{% endif %}
+              </td>
+              <td>{{ follower_counts.get(org.organizer_id, 0) }}</td>
+              <td class="muted">{{ org.followed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>
+                <form method="post" action="{{ url_for('organizers.unfollow_action', organizer_id=org.organizer_id) }}">
+                  <button type="submit" class="btn-secondary">Unfollow</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">You are not following any organizers yet. <a href="{{ url_for('organizers.list_page') }}">Browse organizers</a>.</p>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Organizers | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>Verified Organizers</h1>
+    <p class="muted">Showing verified <code>organizer_profile</code> rows with follower counts (<code>COUNT</code> + <code>GROUP BY</code>).</p>
+
+    {% if organizers %}
+      <table>
+        <thead>
+          <tr>
+            <th>Organizer</th>
+            <th>Bio</th>
+            <th>Followers</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for org in organizers %}
+            <tr>
+              <td>
+                <a href="{{ url_for('organizers.detail_page', organizer_id=org.organizer_id) }}">
+                  <strong>{{ org.display_name }}</strong>
+                </a>
+                {% if org.contact_email %}<div class="muted">{{ org.contact_email }}</div>{% endif %}
+              </td>
+              <td>{{ org.bio or "—" }}</td>
+              <td><strong>{{ follower_counts.get(org.organizer_id, 0) }}</strong></td>
+              <td>
+                {% if current_user %}
+                  {% if current_user.user_id == org.organizer_id %}
+                    <span class="muted">Your profile</span>
+                  {% elif org.organizer_id in followed_ids %}
+                    <form method="post" action="{{ url_for('organizers.unfollow_action', organizer_id=org.organizer_id) }}">
+                      <button type="submit" class="btn-secondary">Unfollow</button>
+                    </form>
+                  {% else %}
+                    <form method="post" action="{{ url_for('organizers.follow_action', organizer_id=org.organizer_id) }}">
+                      <button type="submit">Follow</button>
+                    </form>
+                  {% endif %}
+                {% else %}
+                  <a href="{{ url_for('organizers.login_page') }}" class="muted">Sign in to follow</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No verified organizers found yet.</p>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Login | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>Sign In</h1>
+    <p class="muted">
+      Demo accounts (password: <code>Brotatos123!</code>):
+      <code>admin@brotatos.test</code>, <code>organizer@brotatos.test</code>, <code>user@brotatos.test</code>
+    </p>
+
+    <form method="post" action="{{ url_for('organizers.login_page') }}">
+      <label for="email">E-mail</label>
+      <input id="email" name="email" type="email" required placeholder="user@brotatos.test" />
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required />
+
+      <div style="margin-top: 1rem;">
+        <button type="submit">Sign In</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}
