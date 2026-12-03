@@ -1,7 +1,9 @@
 """Populate the database with generated sample data.
 
 Usage (from the repository root, after the tables exist):
-    python -m seed
+    python -m seed                 # every seeder
+    python -m seed users           # only the users table
+    python -m seed users event     # only these tables (still run in FK order)
 
 Each table has its own seeder module in this package, written by the member
 responsible for that table. Seeders run in foreign-key order; a module that does
@@ -14,6 +16,7 @@ data is reproducible and does not change when another seeder is added.
 import importlib
 import importlib.util
 import random
+import sys
 
 from faker import Faker
 
@@ -35,9 +38,17 @@ SEEDERS = [
 ]
 
 
-def main() -> None:
+def main(only: list[str]) -> None:
+    """Run all seeders, or only the tables named in `only` (e.g. ['users'])."""
+    known = {module_name.removeprefix("seed.") for module_name, _ in SEEDERS}
+    unknown = set(only) - known
+    if unknown:
+        raise SystemExit(f"Unknown table(s): {', '.join(sorted(unknown))}. Choose from: {', '.join(sorted(known))}")
+
     with get_connection() as conn:
         for index, (module_name, func_name) in enumerate(SEEDERS):
+            if only and module_name.removeprefix("seed.") not in only:
+                continue
             if importlib.util.find_spec(module_name) is None:
                 print(f"[skip] {module_name} (not written yet)")
                 continue
@@ -54,4 +65,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
