@@ -1,0 +1,143 @@
+"""CRUD operations for the venue table. Responsible member: Nagehan Raziye Dinç.
+
+Milestone 2, section 8:
+  C  Add a venue                 (Organizer, Admin)  FR-11
+  R  List venues / one venue     (Organizer, Admin)  FR-08, FR-11, FR-13
+  U  Edit own venue / any venue  (Organizer / Admin) FR-11, FR-13
+  D  Delete an unused venue      (Organizer / Admin) FR-11, FR-13
+
+Ownership: update and delete take `user_id`. An organizer passes their own
+user_id, so they can only change venues they added. An admin passes None to
+act on any venue (FR-13).
+"""
+from psycopg import errors
+from psycopg.rows import dict_row
+
+from db import get_connection
+
+VENUE_COLUMNS = "v.venue_id, v.name, v.address, v.district, v.city, v.capacity, v.created_by, v.created_at"
+# Added to WHERE clauses: an organizer only matches venues they created, an admin (None) matches all.
+OWNER_FILTER = "(%(user_id)s::int IS NULL OR v.created_by = %(user_id)s)"
+
+
+class VenueAlreadyExists(Exception):
+    """Raised when a venue with the same name already exists in the same city."""
+
+
+# ---------------------------------------------------------------- C ----------
+
+def create_venue(created_by: int, name: str, address: str, district: str,
+                 city: str, capacity: int) -> dict:
+    """Insert a venue added by the logged-in organizer or admin.
+    capacity > 0 is enforced by CHECK; the same name in the same city is
+    rejected by UNIQUE (name, city)."""
+    sql = f"""
+        INSERT INTO venue AS v (created_by, name, address, district, city, capacity)
+        VALUES (%(created_by)s, trim(%(name)s), trim(%(address)s), trim(%(district)s),
+                trim(%(city)s), %(capacity)s)
+        RETURNING {VENUE_COLUMNS}
+    """
+    params = {"created_by": created_by, "name": name, "address": address,
+              "district": district, "city": city, "capacity": capacity}
+    try:
+        with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(sql, params)
+            return cur.fetchone()
+    except errors.UniqueViolation as exc:
+        raise VenueAlreadyExists(f"{name} ({city})") from exc
+
+
+# ---------------------------------------------------------------- R ----------
+
+def get_venue(venue_id: int) -> dict | None:
+    """One venue with the name of the user who added it and its number of events."""
+    sql = f"""
+        SELECT {VENUE_COLUMNS}, u.full_name AS created_by_name,
+               (SELECT count(*) FROM event e WHERE e.venue_id = v.venue_id) AS event_count
+        FROM venue v
+        LEFT JOIN users u ON u.user_id = v.created_by
+        WHERE v.venue_id = %(venue_id)s
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"venue_id": venue_id})
+        return cur.fetchone()
+
+
+def list_venues(city: str | None = None, search: str | None = None,
+                created_by: int | None = None, limit: int = 50, offset: int = 0) -> list[dict]:
+    """Venue list (event form dropdown, 'my venues', admin venue list).
+    Every filter is optional; each venue comes with its creator and number of events."""
+    sql = f"""
+        SELECT {VENUE_COLUMNS}, u.full_name AS created_by_name,
+               count(e.event_id) AS event_count
+        FROM venue v
+        LEFT JOIN users u ON u.user_id  = v.created_by
+        LEFT JOIN event e ON e.venue_id = v.venue_id
+        WHERE (%(city)s::varchar IS NULL OR v.city = %(city)s)
+          AND (%(created_by)s::int IS NULL OR v.created_by = %(created_by)s)
+          AND (%(search)s::varchar IS NULL
+               OR v.name ILIKE '%%' || %(search)s || '%%'
+               OR v.district ILIKE '%%' || %(search)s || '%%')
+        GROUP BY v.venue_id, u.full_name
+        ORDER BY v.city, v.name
+        LIMIT %(limit)s OFFSET %(offset)s
+    """
+    params = {"city": city, "search": search or None, "created_by": created_by,
+              "limit": limit, "offset": offset}
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, params)
+        return cur.fetchall()
+
+
+# ---------------------------------------------------------------- U ----------
+
+def update_venue(venue_id: int, user_id: int | None, name: str, address: str,
+                 district: str, city: str, capacity: int) -> bool:
+    """Edit a venue. The new capacity cannot be lower than the total ticket quota
+    of any upcoming event at this venue. Returns True if updated, False if the
+    venue does not exist, is not owned, or the capacity is too small.
+    Raises VenueAlreadyExists if the new name is already used in that city."""
+    sql = f"""
+        UPDATE venue v
+        SET name = trim(%(name)s), address = trim(%(address)s),
+            district = trim(%(district)s), city = trim(%(city)s), capacity = %(capacity)s
+        WHERE v.venue_id = %(venue_id)s
+          AND {OWNER_FILTER}
+          AND %(capacity)s >= COALESCE((
+              SELECT max(event_quota)
+              FROM (SELECT sum(tc.quota) AS event_quota
+                    FROM event e
+                    JOIN ticket_category tc ON tc.event_id = e.event_id
+                    WHERE e.venue_id = v.venue_id
+                      AND e.start_datetime > now()
+                      AND e.status IN ('draft', 'published')
+                    GROUP BY e.event_id) AS upcoming
+          ), 0)
+        RETURNING v.venue_id
+    """
+    params = {"venue_id": venue_id, "user_id": user_id, "name": name, "address": address,
+              "district": district, "city": city, "capacity": capacity}
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchone() is not None
+    except errors.UniqueViolation as exc:
+        raise VenueAlreadyExists(f"{name} ({city})") from exc
+
+
+# ---------------------------------------------------------------- D ----------
+
+def delete_venue(venue_id: int, user_id: int | None) -> bool:
+    """Delete a venue only if no event uses it (NOT EXISTS check, backed by
+    ON DELETE RESTRICT on event.venue_id). Returns False if the venue does not
+    exist, is not owned, or is in use."""
+    sql = f"""
+        DELETE FROM venue v
+        WHERE v.venue_id = %(venue_id)s
+          AND {OWNER_FILTER}
+          AND NOT EXISTS (SELECT 1 FROM event e WHERE e.venue_id = v.venue_id)
+        RETURNING v.venue_id
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(sql, {"venue_id": venue_id, "user_id": user_id})
+        return cur.fetchone() is not None
