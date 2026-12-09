@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit Event" if mode == "edit" else "Create Event" }} | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>{{ "Edit Event" if mode == "edit" else "Create Event" }}</h1>
+    <p class="muted">
+      {% if mode == "edit" %}
+        Updates an own <code>draft</code> or <code>published</code> event (FR-08).
+      {% else %}
+        Inserts a new <code>event</code> row with <code>status = 'draft'</code>. End time must be after start time (<code>event_dates_chk</code>).
+      {% endif %}
+    </p>
+
+    <form method="post" action="{{ url_for('events.edit_page', event_id=event.event_id) if mode == 'edit' else url_for('events.create_page') }}">
+      {% if mode == "create" and is_admin %}
+        <label for="organizer_id">Organizer (Verified) *</label>
+        <select id="organizer_id" name="organizer_id" required>
+          <option value="">Select organizer...</option>
+          {% for org in organizers %}
+            <option value="{{ org.organizer_id }}" {% if form.get('organizer_id')|string == org.organizer_id|string %}selected{% endif %}>
+              {{ org.display_name }} ({{ org.user_email }})
+            </option>
+          {% endfor %}
+        </select>
+      {% endif %}
+
+      <label for="title">Title *</label>
+      <input id="title" name="title" type="text" maxlength="150" required value="{{ form.get('title', '') }}" />
+
+      <label for="category_id">Category *</label>
+      <select id="category_id" name="category_id" required>
+        <option value="">Select category...</option>
+        {% for cat in categories %}
+          <option value="{{ cat.category_id }}" {% if form.get('category_id')|string == cat.category_id|string %}selected{% endif %}>
+            {{ cat.name }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <label for="venue_id">Venue *</label>
+      <select id="venue_id" name="venue_id" required>
+        <option value="">Select venue...</option>
+        {% for v in venues %}
+          <option value="{{ v.venue_id }}" {% if form.get('venue_id')|string == v.venue_id|string %}selected{% endif %}>
+            {{ v.name }} — {{ v.district }}, {{ v.city }} (cap. {{ v.capacity }})
+          </option>
+        {% endfor %}
+      </select>
+
+      <label for="start_datetime">Start Date &amp; Time (UTC+3) *</label>
+      <input id="start_datetime" name="start_datetime" type="datetime-local" required value="{{ form.get('start_datetime', '') }}" />
+
+      <label for="end_datetime">End Date &amp; Time (UTC+3) *</label>
+      <input id="end_datetime" name="end_datetime" type="datetime-local" required value="{{ form.get('end_datetime', '') }}" />
+
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="4">{{ form.get('description', '') }}</textarea>
+
+      <div style="margin-top: 1rem;" class="actions">
+        <button type="submit">{{ "Save Changes" if mode == "edit" else "Create Draft Event" }}</button>
+        <a href="{{ url_for('events.detail_page', event_id=event.event_id) if mode == 'edit' else url_for('events.manage_page') }}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}
