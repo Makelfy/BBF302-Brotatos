@@ -13,6 +13,15 @@
   </div>
 
   <div class="card">
+    <h2>Users &amp; Events CRUD (FR-02, FR-08)</h2>
+    <ul>
+      <li><a href="{{ url_for('events.list_page') }}">Browse Published Events</a></li>
+      <li><a href="{{ url_for('users.register_page') }}">Register a New Account</a> / <a href="{{ url_for('users.profile_page') }}">My Profile &amp; Password</a></li>
+      <li><a href="{{ url_for('events.manage_page') }}">Manage Events (Create / Edit / Publish / Cancel / Delete)</a> <span class="muted">(organizer or admin)</span></li>
+    </ul>
+  </div>
+
+  <div class="card">
     <h2>Organizer Profile &amp; Follow CRUD (FR-03, FR-07)</h2>
     <ul>
       <li><a href="{{ url_for('organizers.list_page') }}">Browse Verified Organizers &amp; Follower Counts</a> (Follow / Unfollow)</li>
