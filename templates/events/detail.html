@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ event.title }} | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="actions" style="justify-content: space-between;">
+      <div>
+        <h1 style="margin: 0 0 0.35rem 0;">{{ event.title }}</h1>
+        <span class="badge badge-{{ event.status }}">{{ event.status }}</span>
+        <span class="muted" style="margin-left: 0.5rem;">{{ event.category_name }}</span>
+      </div>
+
+      {% if can_manage %}
+        <div class="actions">
+          {% if event.status in ('draft', 'published') %}
+            <a href="{{ url_for('events.edit_page', event_id=event.event_id) }}" class="btn btn-secondary">Edit</a>
+          {% endif %}
+          {% if event.status == 'draft' %}
+            <form method="post" action="{{ url_for('events.publish_action', event_id=event.event_id) }}" style="margin: 0;">
+              <button type="submit">Publish</button>
+            </form>
+          {% endif %}
+          {% if event.status in ('draft', 'published') %}
+            <form method="post" action="{{ url_for('events.cancel_action', event_id=event.event_id) }}" style="margin: 0;">
+              <button type="submit" class="btn-secondary">Cancel Event</button>
+            </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('events.delete_action', event_id=event.event_id) }}" style="margin: 0;">
+            <button type="submit" class="btn-danger">Delete</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if event.description %}
+      <p style="margin-top: 1rem;">{{ event.description }}</p>
+    {% endif %}
+
+    <table>
+      <tbody>
+        <tr>
+          <th>Organizer</th>
+          <td>
+            <a href="{{ url_for('organizers.detail_page', organizer_id=event.organizer_id) }}">
+              {{ event.organizer_name }}
+            </a>
+          </td>
+        </tr>
+        <tr>
+          <th>Venue</th>
+          <td>{{ event.venue_name }} ({{ event.venue_district }}, {{ event.venue_city }})</td>
+        </tr>
+        <tr>
+          <th>Start</th>
+          <td>{{ event.start_datetime.strftime('%Y-%m-%d %H:%M %Z') }}</td>
+        </tr>
+        <tr>
+          <th>End</th>
+          <td>{{ event.end_datetime.strftime('%Y-%m-%d %H:%M %Z') }}</td>
+        </tr>
+        <tr>
+          <th>Created</th>
+          <td class="muted">{{ event.created_at.strftime('%Y-%m-%d %H:%M %Z') }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top: 1rem;">
+      <a href="{{ url_for('events.list_page') }}">&larr; Back to Events</a>
+      {% if can_manage %}
+        · <a href="{{ url_for('events.manage_page') }}">Manage Events</a>
+      {% endif %}
+    </p>
+  </div>
+{% endblock %}

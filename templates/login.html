@@ -16,8 +16,9 @@
       <label for="password">Password</label>
       <input id="password" name="password" type="password" required />
 
-      <div style="margin-top: 1rem;">
+      <div style="margin-top: 1rem;" class="actions">
         <button type="submit">Sign In</button>
+        <a href="{{ url_for('users.register_page') }}" class="muted">Need an account? Register</a>
       </div>
     </form>
   </div>

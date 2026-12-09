@@ -1,0 +1,344 @@
+"""Flask Blueprint for `event` CRUD routes (FR-08, NFR-02).
+
+Responsible member: Bahadır Karadağ.
+All database interactions delegate to raw-SQL functions in:
+  - crud/event.py
+  - crud/venue.py
+  - crud/organizer_profile.py
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import psycopg
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from psycopg.rows import dict_row
+
+from crud.event import (
+    cancel_event,
+    create_event,
+    delete_event,
+    get_event,
+    list_events,
+    publish_event,
+    update_event,
+)
+from crud.organizer_profile import get_organizer_profile, list_organizers
+from crud.venue import list_venues
+from db import get_connection
+from routes._auth import current_user, roles_required
+
+events_bp = Blueprint("events", __name__)
+
+ISTANBUL = timezone(timedelta(hours=3))
+VALID_STATUSES = ("draft", "published", "cancelled", "completed")
+
+
+def _list_categories() -> list[dict]:
+    """Read event categories for the event form dropdown (until crud/category.py exists)."""
+    sql = "SELECT category_id, name FROM category ORDER BY name ASC"
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql)
+        return cur.fetchall()
+
+
+def _owner_filter_id(user: dict) -> int | None:
+    """Admins act on any event (None); organizers are scoped to their own user_id."""
+    return None if user["role"] == "admin" else user["user_id"]
+
+
+def _parse_local_datetime(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip())
+    except ValueError:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=ISTANBUL)
+
+
+def _format_datetime_input(dt: datetime | None) -> str:
+    if dt is None:
+        return ""
+    return dt.astimezone(ISTANBUL).strftime("%Y-%m-%dT%H:%M")
+
+
+def _can_manage_event(user: dict | None, event: dict) -> bool:
+    if user is None:
+        return False
+    if user["role"] == "admin":
+        return True
+    return user["role"] == "organizer" and event["organizer_id"] == user["user_id"]
+
+
+# ---------------------------------------------------------------------------
+# READ (Public): Browse published events & view event details
+# ---------------------------------------------------------------------------
+@events_bp.get("/events")
+def list_page():
+    events = list_events(organizer_id=None, status="published")
+    return render_template("events/list.html", events=events)
+
+
+@events_bp.get("/events/<int:event_id>")
+def detail_page(event_id: int):
+    event = get_event(event_id)
+    if event is None:
+        abort(404)
+
+    user = current_user()
+    can_manage = _can_manage_event(user, event)
+    if event["status"] != "published" and not can_manage:
+        abort(404)
+
+    return render_template(
+        "events/detail.html",
+        event=event,
+        can_manage=can_manage,
+    )
+
+
+# ---------------------------------------------------------------------------
+# ORGANIZER / ADMIN EVENT MANAGEMENT CRUD (FR-08)
+# ---------------------------------------------------------------------------
+@events_bp.get("/organizer/events")
+@roles_required("organizer", "admin")
+def manage_page():
+    user = current_user()
+    status_filter = (request.args.get("status") or "").strip() or None
+    if status_filter not in VALID_STATUSES:
+        status_filter = None
+
+    events = list_events(organizer_id=_owner_filter_id(user), status=status_filter)
+    return render_template(
+        "events/manage.html",
+        events=events,
+        status_filter=status_filter,
+        valid_statuses=VALID_STATUSES,
+        is_admin=(user["role"] == "admin"),
+    )
+
+
+@events_bp.route("/organizer/events/new", methods=["GET", "POST"])
+@roles_required("organizer", "admin")
+def create_page():
+    user = current_user()
+    is_admin = user["role"] == "admin"
+    venues = list_venues(limit=200)
+    categories = _list_categories()
+    organizers = list_organizers(status="verified") if is_admin else []
+
+    if request.method == "POST":
+        title = (request.form.get("title") or "").strip()
+        description = (request.form.get("description") or "").strip() or None
+        start_dt = _parse_local_datetime(request.form.get("start_datetime"))
+        end_dt = _parse_local_datetime(request.form.get("end_datetime"))
+
+        try:
+            venue_id = int(request.form.get("venue_id") or "")
+            category_id = int(request.form.get("category_id") or "")
+            organizer_id = (
+                int(request.form.get("organizer_id") or "")
+                if is_admin
+                else user["user_id"]
+            )
+        except ValueError:
+            flash("Please select a valid organizer, venue, and category.", "error")
+            return render_template(
+                "events/form.html",
+                mode="create",
+                form=request.form,
+                venues=venues,
+                categories=categories,
+                organizers=organizers,
+                is_admin=is_admin,
+            )
+
+        if not title or start_dt is None or end_dt is None:
+            flash("Title, start date/time, and end date/time are required.", "error")
+            return render_template(
+                "events/form.html",
+                mode="create",
+                form=request.form,
+                venues=venues,
+                categories=categories,
+                organizers=organizers,
+                is_admin=is_admin,
+            )
+
+        try:
+            event_id = create_event(
+                organizer_id=organizer_id,
+                venue_id=venue_id,
+                category_id=category_id,
+                title=title,
+                description=description,
+                start_datetime=start_dt,
+                end_datetime=end_dt,
+            )
+            if event_id is None:
+                flash("Only verified organizers can create events.", "error")
+            else:
+                flash("Event created as draft.", "success")
+                return redirect(url_for("events.detail_page", event_id=event_id))
+        except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation) as exc:
+            flash(f"Invalid event data: {exc.diag.constraint_name or exc}", "error")
+
+        return render_template(
+            "events/form.html",
+            mode="create",
+            form=request.form,
+            venues=venues,
+            categories=categories,
+            organizers=organizers,
+            is_admin=is_admin,
+        )
+
+    if not is_admin:
+        profile = get_organizer_profile(user["user_id"])
+        if profile is None or profile["status"] != "verified":
+            flash("Your organizer profile must be verified before creating events.", "error")
+            return redirect(url_for("organizers.my_profile_page"))
+
+    return render_template(
+        "events/form.html",
+        mode="create",
+        form={},
+        venues=venues,
+        categories=categories,
+        organizers=organizers,
+        is_admin=is_admin,
+    )
+
+
+@events_bp.route("/organizer/events/<int:event_id>/edit", methods=["GET", "POST"])
+@roles_required("organizer", "admin")
+def edit_page(event_id: int):
+    user = current_user()
+    event = get_event(event_id)
+    if event is None:
+        abort(404)
+    if not _can_manage_event(user, event):
+        abort(403)
+    if event["status"] not in ("draft", "published"):
+        flash("Only draft or published events can be edited.", "error")
+        return redirect(url_for("events.detail_page", event_id=event_id))
+
+    venues = list_venues(limit=200)
+    categories = _list_categories()
+
+    if request.method == "POST":
+        title = (request.form.get("title") or "").strip()
+        description = (request.form.get("description") or "").strip() or None
+        start_dt = _parse_local_datetime(request.form.get("start_datetime"))
+        end_dt = _parse_local_datetime(request.form.get("end_datetime"))
+
+        try:
+            venue_id = int(request.form.get("venue_id") or "")
+            category_id = int(request.form.get("category_id") or "")
+        except ValueError:
+            flash("Please select a valid venue and category.", "error")
+            return render_template(
+                "events/form.html",
+                mode="edit",
+                event=event,
+                form=request.form,
+                venues=venues,
+                categories=categories,
+                organizers=[],
+                is_admin=(user["role"] == "admin"),
+            )
+
+        if not title or start_dt is None or end_dt is None:
+            flash("Title, start date/time, and end date/time are required.", "error")
+            return render_template(
+                "events/form.html",
+                mode="edit",
+                event=event,
+                form=request.form,
+                venues=venues,
+                categories=categories,
+                organizers=[],
+                is_admin=(user["role"] == "admin"),
+            )
+
+        try:
+            updated = update_event(
+                event_id=event_id,
+                organizer_id=_owner_filter_id(user),
+                venue_id=venue_id,
+                category_id=category_id,
+                title=title,
+                description=description,
+                start_datetime=start_dt,
+                end_datetime=end_dt,
+            )
+            if updated:
+                flash("Event updated.", "success")
+                return redirect(url_for("events.detail_page", event_id=event_id))
+            flash("Event could not be updated (must be draft or published).", "error")
+        except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation) as exc:
+            flash(f"Invalid event data: {exc.diag.constraint_name or exc}", "error")
+
+        return render_template(
+            "events/form.html",
+            mode="edit",
+            event=event,
+            form=request.form,
+            venues=venues,
+            categories=categories,
+            organizers=[],
+            is_admin=(user["role"] == "admin"),
+        )
+
+    initial_form = {
+        "title": event["title"],
+        "description": event["description"] or "",
+        "venue_id": str(event["venue_id"]),
+        "category_id": str(event["category_id"]),
+        "start_datetime": _format_datetime_input(event["start_datetime"]),
+        "end_datetime": _format_datetime_input(event["end_datetime"]),
+    }
+    return render_template(
+        "events/form.html",
+        mode="edit",
+        event=event,
+        form=initial_form,
+        venues=venues,
+        categories=categories,
+        organizers=[],
+        is_admin=(user["role"] == "admin"),
+    )
+
+
+@events_bp.post("/organizer/events/<int:event_id>/publish")
+@roles_required("organizer", "admin")
+def publish_action(event_id: int):
+    user = current_user()
+    if publish_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
+        flash(f"Event #{event_id} published.", "success")
+    else:
+        flash("Event could not be published (must be an upcoming draft you own).", "error")
+    return redirect(request.referrer or url_for("events.manage_page"))
+
+
+@events_bp.post("/organizer/events/<int:event_id>/cancel")
+@roles_required("organizer", "admin")
+def cancel_action(event_id: int):
+    user = current_user()
+    if cancel_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
+        flash(f"Event #{event_id} cancelled (ticket history preserved).", "info")
+    else:
+        flash("Event could not be cancelled (must be an upcoming draft or published event).", "error")
+    return redirect(request.referrer or url_for("events.manage_page"))
+
+
+@events_bp.post("/organizer/events/<int:event_id>/delete")
+@roles_required("organizer", "admin")
+def delete_action(event_id: int):
+    user = current_user()
+    if delete_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
+        flash(f"Event #{event_id} deleted.", "success")
+        return redirect(url_for("events.manage_page"))
+    flash("Event cannot be deleted (not found, not owned, or tickets have already been sold).", "error")
+    return redirect(request.referrer or url_for("events.manage_page"))

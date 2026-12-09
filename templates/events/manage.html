@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Manage Events | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="actions" style="justify-content: space-between;">
+      <div>
+        <h1 style="margin: 0 0 0.25rem 0;">{{ "All Events (Admin)" if is_admin else "My Events" }}</h1>
+        <p class="muted" style="margin: 0;">
+          Create, edit, publish, cancel (keeps ticket history), or delete unsold events (FR-08).
+        </p>
+      </div>
+      <a href="{{ url_for('events.create_page') }}" class="btn">+ New Event</a>
+    </div>
+
+    <div class="actions" style="margin-top: 1rem;">
+      <span class="muted">Filter status:</span>
+      <a href="{{ url_for('events.manage_page') }}" class="btn {{ '' if not status_filter else 'btn-secondary' }}">All</a>
+      {% for st in valid_statuses %}
+        <a href="{{ url_for('events.manage_page', status=st) }}" class="btn {{ '' if status_filter == st else 'btn-secondary' }}">{{ st }}</a>
+      {% endfor %}
+    </div>
+
+    {% if events %}
+      <table style="margin-top: 1rem;">
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Venue &amp; Category</th>
+            <th>Starts</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in events %}
+            <tr>
+              <td>
+                <a href="{{ url_for('events.detail_page', event_id=ev.event_id) }}">
+                  <strong>{{ ev.title }}</strong>
+                </a>
+                {% if is_admin %}
+                  <div class="muted">by {{ ev.organizer_name }}</div>
+                {% endif %}
+              </td>
+              <td>
+                {{ ev.venue_name }}
+                <div class="muted">{{ ev.category_name }} · {{ ev.venue_district }}</div>
+              </td>
+              <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td><span class="badge badge-{{ ev.status }}">{{ ev.status }}</span></td>
+              <td>
+                <div class="actions">
+                  {% if ev.status in ('draft', 'published') %}
+                    <a href="{{ url_for('events.edit_page', event_id=ev.event_id) }}" class="btn btn-secondary">Edit</a>
+                  {% endif %}
+                  {% if ev.status == 'draft' %}
+                    <form method="post" action="{{ url_for('events.publish_action', event_id=ev.event_id) }}" style="margin: 0;">
+                      <button type="submit">Publish</button>
+                    </form>
+                  {% endif %}
+                  {% if ev.status in ('draft', 'published') %}
+                    <form method="post" action="{{ url_for('events.cancel_action', event_id=ev.event_id) }}" style="margin: 0;">
+                      <button type="submit" class="btn-secondary">Cancel</button>
+                    </form>
+                  {% endif %}
+                  <form method="post" action="{{ url_for('events.delete_action', event_id=ev.event_id) }}" style="margin: 0;">
+                    <button type="submit" class="btn-danger">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-top: 1rem;">No events match the current filter.</p>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Events | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="actions" style="justify-content: space-between;">
+      <div>
+        <h1 style="margin: 0 0 0.25rem 0;">Published Events</h1>
+        <p class="muted" style="margin: 0;">Showing published <code>event</code> rows joined with <code>organizer_profile</code>, <code>venue</code>, and <code>category</code>.</p>
+      </div>
+      {% if current_user and current_user.role in ('organizer', 'admin') %}
+        <a href="{{ url_for('events.create_page') }}" class="btn">+ Create Event</a>
+      {% endif %}
+    </div>
+
+    {% if events %}
+      <table style="margin-top: 1rem;">
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Category</th>
+            <th>Venue</th>
+            <th>Starts</th>
+            <th>Organizer</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in events %}
+            <tr>
+              <td>
+                <a href="{{ url_for('events.detail_page', event_id=ev.event_id) }}">
+                  <strong>{{ ev.title }}</strong>
+                </a>
+              </td>
+              <td>{{ ev.category_name }}</td>
+              <td>
+                {{ ev.venue_name }}
+                <div class="muted">{{ ev.venue_district }}, {{ ev.venue_city }}</div>
+              </td>
+              <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>
+                <a href="{{ url_for('organizers.detail_page', organizer_id=ev.organizer_id) }}">
+                  {{ ev.organizer_name }}
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-top: 1rem;">No published events found yet.</p>
+    {% endif %}
+  </div>
+{% endblock %}
