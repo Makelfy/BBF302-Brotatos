@@ -1,10 +1,5 @@
-"""Flask Blueprint for buying tickets and managing orders (FR-04, FR-05).
-
-Responsible member: Muhammed Nusret Yavuz.
-All database work is done by the raw SQL functions in crud/ticket_order.py;
-this file only reads the form, checks the input and shows the result.
-Every route needs a signed-in user (login_required), and every CRUD function
-is called with that user's id, so users only see and change their own orders.
+"""routes for buying tickets and managing orders (FR-04, FR-05).
+author: nusret yavuz
 """
 from __future__ import annotations
 
@@ -28,13 +23,12 @@ orders_bp = Blueprint("orders", __name__)
 PAYMENT_LABELS = {"credit_card": "Credit card", "debit_card": "Debit card", "wallet": "Wallet"}
 
 
-# ---------------------------------------------------------------- C ----------
+# ---------------------------------------------------------------- c ----------
 
 @orders_bp.post("/events/<int:event_id>/buy")
 @login_required
 def buy_action(event_id: int):
-    """The buy form on the event page sends one field per ticket category:
-    qty_<ticket_category_id> = number of tickets."""
+    """form fields: qty_<ticket_category_id> = number of tickets."""
     quantities: dict[int, int] = {}
     for field, value in request.form.items():
         if not field.startswith("qty_"):
@@ -59,7 +53,7 @@ def buy_action(event_id: int):
     return redirect(url_for("orders.detail_page", order_id=order_id))
 
 
-# ---------------------------------------------------------------- R ----------
+# ---------------------------------------------------------------- r ----------
 
 @orders_bp.get("/orders")
 @login_required
@@ -72,13 +66,13 @@ def list_page():
 @login_required
 def detail_page(order_id: int):
     order = get_order(order_id, current_user()["user_id"])
-    if order is None:  # missing, or another user's order
+    if order is None:  # not found or not this user's
         abort(404)
     return render_template("orders/detail.html", order=order,
                            payment_methods=PAYMENT_METHODS, payment_labels=PAYMENT_LABELS)
 
 
-# ---------------------------------------------------------------- U ----------
+# ---------------------------------------------------------------- u ----------
 
 @orders_bp.post("/orders/<int:order_id>/pay")
 @login_required
@@ -116,7 +110,7 @@ def rename_ticket_action(order_id: int, ticket_id: int):
     return redirect(url_for("orders.detail_page", order_id=order_id))
 
 
-# ---------------------------------------------------------------- D ----------
+# ---------------------------------------------------------------- d ----------
 
 @orders_bp.post("/orders/<int:order_id>/delete")
 @login_required
