@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}My Profile | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>My Profile</h1>
+    <p>
+      <strong>{{ user.full_name }}</strong>
+      <span class="badge badge-published" style="margin-left: 0.4rem;">{{ user.role }}</span>
+    </p>
+    <p class="muted">
+      E-mail: <code>{{ user.email }}</code>
+      · Member since {{ user.created_at.strftime('%Y-%m-%d') }}
+    </p>
+
+    <form method="post" action="{{ url_for('users.edit_profile_action') }}">
+      <label for="full_name">Full Name *</label>
+      <input id="full_name" name="full_name" type="text" maxlength="100" required value="{{ user.full_name }}" />
+
+      <label for="phone">Phone</label>
+      <input id="phone" name="phone" type="tel" maxlength="20" placeholder="+905551234567" value="{{ user.phone or '' }}" />
+
+      <div style="margin-top: 1rem;">
+        <button type="submit">Save Profile</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Change Password</h2>
+    <p class="muted">Verifies your current password hash under <code>SELECT ... FOR UPDATE</code> before storing a new salted hash.</p>
+
+    <form method="post" action="{{ url_for('users.change_password_action') }}">
+      <label for="old_password">Current Password *</label>
+      <input id="old_password" name="old_password" type="password" required />
+
+      <label for="new_password">New Password *</label>
+      <input id="new_password" name="new_password" type="password" required />
+
+      <label for="confirm_password">Confirm New Password *</label>
+      <input id="confirm_password" name="confirm_password" type="password" required />
+
+      <div style="margin-top: 1rem;">
+        <button type="submit">Update Password</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

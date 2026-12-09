@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Register | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>Create an Account</h1>
+    <p class="muted">
+      Inserts a new <code>users</code> row with lower-case e-mail, salted PBKDF2 password hash, and <code>role = 'user'</code>.
+    </p>
+
+    <form method="post" action="{{ url_for('users.register_page') }}">
+      <label for="full_name">Full Name *</label>
+      <input id="full_name" name="full_name" type="text" maxlength="100" required value="{{ form.get('full_name', '') }}" />
+
+      <label for="email">E-mail *</label>
+      <input id="email" name="email" type="email" maxlength="255" required placeholder="you@example.com" value="{{ form.get('email', '') }}" />
+
+      <label for="phone">Phone</label>
+      <input id="phone" name="phone" type="tel" maxlength="20" placeholder="+905551234567" value="{{ form.get('phone', '') }}" />
+
+      <label for="password">Password *</label>
+      <input id="password" name="password" type="password" required />
+
+      <label for="confirm_password">Confirm Password *</label>
+      <input id="confirm_password" name="confirm_password" type="password" required />
+
+      <div style="margin-top: 1rem;" class="actions">
+        <button type="submit">Register</button>
+        <a href="{{ url_for('organizers.login_page') }}" class="muted">Already have an account? Sign in</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}
