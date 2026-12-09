@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}My Orders | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>My Orders</h1>
+    <p class="muted">Newest first. The total is computed from the tickets (<code>SUM(price_paid)</code>), it is not stored.</p>
+
+    {% if orders %}
+      <table>
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Event</th>
+            <th>Event Date</th>
+            <th>Tickets</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Ordered At</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+            <tr>
+              <td><a href="{{ url_for('orders.detail_page', order_id=o.order_id) }}"><strong>#{{ o.order_id }}</strong></a></td>
+              <td><a href="{{ url_for('events.detail_page', event_id=o.event_id) }}">{{ o.event_title }}</a></td>
+              <td class="muted">{{ o.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>{{ o.ticket_count }}</td>
+              <td>{{ o.total }} TL</td>
+              <td><span class="badge badge-{{ o.status }}">{{ o.status }}</span></td>
+              <td class="muted">{{ o.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">You have no orders yet. <a href="{{ url_for('events.list_page') }}">Browse events</a>.</p>
+    {% endif %}
+  </div>
+{% endblock %}
