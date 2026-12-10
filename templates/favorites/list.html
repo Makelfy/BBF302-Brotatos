@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}My Favorites | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>My Favorites</h1>
+    <p class="muted">
+      Your <code>favorite</code> rows joined with <code>event</code>, <code>venue</code>, <code>category</code>
+      and the lowest <code>ticket_category</code> price. Upcoming events come first.
+    </p>
+
+    {% if favorites %}
+      <table>
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Starts</th>
+            <th>From</th>
+            <th>Note</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fav in favorites %}
+            <tr>
+              <td>
+                {% if fav.event_status == 'published' %}
+                  <a href="{{ url_for('events.detail_page', event_id=fav.event_id) }}"><strong>{{ fav.event_title }}</strong></a>
+                {% else %}
+                  <strong>{{ fav.event_title }}</strong>
+                  <span class="badge badge-{{ fav.event_status }}">{{ fav.event_status }}</span>
+                {% endif %}
+                <div class="muted">{{ fav.category_name }} · {{ fav.venue_name }}, {{ fav.venue_district }}</div>
+              </td>
+              <td class="muted">{{ fav.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>{{ "%.2f TL"|format(fav.min_price) if fav.min_price is not none else "—" }}</td>
+              <td>
+                <form method="post" action="{{ url_for('favorites.note_action', favorite_id=fav.favorite_id) }}" class="actions">
+                  <input name="notes" type="text" maxlength="{{ notes_max_length }}" value="{{ fav.notes or '' }}" placeholder="Add a note" aria-label="Note for {{ fav.event_title }}" />
+                  <button type="submit" class="btn-secondary">Save</button>
+                </form>
+              </td>
+              <td>
+                <form method="post" action="{{ url_for('favorites.remove_action', event_id=fav.event_id) }}" style="margin: 0;">
+                  <button type="submit" class="btn-danger">Remove</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">You have not saved any events yet. <a href="{{ url_for('events.list_page') }}">Browse events</a>.</p>
+    {% endif %}
+  </div>
+{% endblock %}
