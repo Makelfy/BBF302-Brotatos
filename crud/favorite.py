@@ -14,6 +14,7 @@ can only read or change their own favorites.
 Only 'published' events can be favorited. This is a rule across two tables,
 so it cannot be a CHECK; the INSERT ... SELECT below applies it.
 """
+from psycopg import errors
 from psycopg.rows import dict_row
 
 from db import get_connection
@@ -26,7 +27,11 @@ NOTES_MAX_LENGTH = 500  # favorite.notes VARCHAR(500)
 def add_favorite(user_id: int, event_id: int, notes: str | None = None) -> bool:
     """Save a published event for the user. Saving the same event again has
     no effect (ON CONFLICT DO NOTHING). Returns True only if a new row was
-    added; False means already saved, or the event is missing / not published."""
+    added; False means already saved, or the event is missing / not published.
+
+    If the event (or the user) is deleted by another transaction between the
+    SELECT and the foreign-key check, PostgreSQL raises ForeignKeyViolation;
+    that is the same outcome as "event missing", so it also returns False."""
     sql = """
         INSERT INTO favorite (user_id, event_id, notes)
         SELECT %(user_id)s, e.event_id, NULLIF(btrim(%(notes)s), '')
@@ -36,9 +41,12 @@ def add_favorite(user_id: int, event_id: int, notes: str | None = None) -> bool:
         ON CONFLICT (user_id, event_id) DO NOTHING
         RETURNING favorite_id
     """
-    with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(sql, {"user_id": user_id, "event_id": event_id, "notes": notes or ""})
-        return cur.fetchone() is not None
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(sql, {"user_id": user_id, "event_id": event_id, "notes": notes or ""})
+            return cur.fetchone() is not None
+    except errors.ForeignKeyViolation:
+        return False
 
 
 # ---------------------------------------------------------------- R ----------

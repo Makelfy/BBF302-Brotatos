@@ -58,7 +58,7 @@
 
   <div class="card">
     <h2>Add a Category</h2>
-    <p class="muted">Inserts a <code>category</code> row. Names are unique ignoring letter case (<code>category_name_lower_uq</code>).</p>
+    <p class="muted">Inserts a <code>category</code> row. Names are unique ignoring letter case with Turkish rules (<code>category_name_tr_lower_uq</code>).</p>
     <form method="post" action="{{ url_for('categories.create_action') }}">
       <label for="name">Name *</label>
       <input id="name" name="name" type="text" maxlength="{{ name_max_length }}" required value="{{ form.get('name', '') }}" />

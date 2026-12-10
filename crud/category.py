@@ -10,7 +10,8 @@ Complex query (Milestone 2, section 9):
   Q-03  Category usage statistics for the admin category page (FR-14)
 
 Category names are unique ignoring letter case ("Konser" = "konser"); the
-unique index category_name_lower_uq enforces this and is reported as
+unique index category_name_tr_lower_uq (Turkish ICU collation, so "SERGİ" =
+"sergi" and "IŞIK" = "ışık" on any database locale) enforces this and is reported as
 DuplicateCategory. A category used by any event cannot be deleted: the
 DELETE checks NOT EXISTS, and event.category_id ON DELETE RESTRICT backs it up.
 """
