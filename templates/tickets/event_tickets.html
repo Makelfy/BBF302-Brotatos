@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Tickets · {{ event.title }} | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1 style="margin: 0 0 0.35rem 0;">Tickets · {{ event.title }}</h1>
+    <span class="badge badge-{{ event.status }}">{{ event.status }}</span>
+    <span class="muted" style="margin-left: 0.5rem;">
+      {{ event.venue_name }} · {{ event.start_datetime.strftime('%Y-%m-%d %H:%M') }}
+    </span>
+
+    {% if categories %}
+      <table style="margin-top: 1rem;">
+        <thead>
+          <tr>
+            <th>Ticket type</th>
+            <th>Price</th>
+            <th>Quota</th>
+            <th>Sold</th>
+            <th>Remaining</th>
+            <th>Sales period</th>
+            {% if can_manage and is_editable %}<th>Actions</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in categories %}
+            <tr>
+              <td><strong>{{ c.name }}</strong></td>
+              <td>{{ c.price }} TL</td>
+              <td>{{ c.quota }}</td>
+              <td>{{ c.sold }}</td>
+              <td>
+                {% if c.remaining > 0 %}{{ c.remaining }}{% else %}<span class="badge badge-cancelled">sold out</span>{% endif %}
+              </td>
+              <td class="muted">
+                {{ c.sales_start.strftime('%Y-%m-%d %H:%M') }} → {{ c.sales_end.strftime('%Y-%m-%d %H:%M') }}
+                {% if c.on_sale %}<span class="badge badge-published">on sale</span>{% endif %}
+              </td>
+              {% if can_manage and is_editable %}
+                <td>
+                  <div class="actions">
+                    <a href="{{ url_for('tickets.edit_page', event_id=event.event_id, ticket_category_id=c.ticket_category_id) }}" class="btn btn-secondary">Edit</a>
+                    {% if c.sold == 0 %}
+                      <form method="post" action="{{ url_for('tickets.delete_action', event_id=event.event_id, ticket_category_id=c.ticket_category_id) }}" style="margin: 0;">
+                        <button type="submit" class="btn-danger">Delete</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-top: 1rem;">No ticket categories yet.</p>
+    {% endif %}
+
+    {% if can_manage and venue %}
+      <p class="muted" style="margin-top: 0.75rem;">
+        Total quota {{ total_quota }} / venue capacity {{ venue.capacity }}
+        ({{ venue.capacity - total_quota }} places left to assign).
+        Remaining tickets are calculated as quota − sold tickets (not stored).
+      </p>
+    {% endif %}
+
+    <p style="margin-top: 1rem;">
+      <a href="{{ url_for('events.detail_page', event_id=event.event_id) }}">&larr; Back to event</a>
+      {% if can_manage %}· <a href="{{ url_for('tickets.sales_page') }}">Sales dashboard</a>{% endif %}
+    </p>
+  </div>
+
+  {% if can_manage and is_editable %}
+    <div class="card">
+      <h2 style="margin-top: 0;">
+        {% if edit_category %}Edit “{{ edit_category.name }}”{% else %}Add a ticket category{% endif %}
+      </h2>
+      <p class="muted">
+        Price ≥ 0, quota &gt; 0, sales end after sales start and before the event starts.
+        {% if edit_category %}The quota cannot be lower than the {{ edit_category.sold }} tickets already sold.{% endif %}
+      </p>
+      <form method="post" action="{{ url_for('tickets.edit_page', event_id=event.event_id, ticket_category_id=edit_category.ticket_category_id) if edit_category else url_for('tickets.create_action', event_id=event.event_id) }}">
+        <label for="name">Name *</label>
+        <input id="name" name="name" type="text" maxlength="50" required list="tier-names" value="{{ form.get('name', '') }}" />
+        <datalist id="tier-names">
+          <option value="Standard"></option>
+          <option value="Student"></option>
+          <option value="VIP"></option>
+          <option value="Early Bird"></option>
+        </datalist>
+
+        <label for="price">Price (TL) *</label>
+        <input id="price" name="price" type="number" min="0" step="0.01" required value="{{ form.get('price', '') }}" style="width: 100%;" />
+
+        <label for="quota">Quota *</label>
+        <input id="quota" name="quota" type="number" min="1" step="1" required value="{{ form.get('quota', '') }}" style="width: 100%;" />
+
+        <label for="sales_start">Sales start (UTC+3) *</label>
+        <input id="sales_start" name="sales_start" type="datetime-local" required value="{{ form.get('sales_start', '') }}" />
+
+        <label for="sales_end">Sales end (UTC+3) *</label>
+        <input id="sales_end" name="sales_end" type="datetime-local" required value="{{ form.get('sales_end', '') }}" />
+
+        <div style="margin-top: 1rem;" class="actions">
+          <button type="submit">{{ "Save Changes" if edit_category else "Add Ticket Category" }}</button>
+          {% if edit_category %}
+            <a href="{{ url_for('tickets.event_tickets_page', event_id=event.event_id) }}" class="btn btn-secondary">Cancel</a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  {% endif %}
+{% endblock %}

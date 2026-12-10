@@ -17,6 +17,8 @@
           <a href="{{ url_for('organizers.my_profile_page') }}">My Organizer Profile</a>
           {% if current_user.role in ('organizer', 'admin') %}
             <a href="{{ url_for('events.manage_page') }}">Manage Events</a>
+            <a href="{{ url_for('venues.list_page') }}">Venues</a>
+            <a href="{{ url_for('tickets.sales_page') }}">Sales</a>
           {% endif %}
           {% if current_user.role == 'admin' %}
             <a href="{{ url_for('organizers.admin_queue_page') }}">Admin Verification</a>

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Sales Dashboard | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1 style="margin: 0 0 0.25rem 0;">{{ "Sales Dashboard (All Events)" if is_admin else "My Sales Dashboard" }}</h1>
+    <p class="muted" style="margin: 0;">
+      Q-06 (FR-12): tickets sold, remaining, revenue and check-in rate per ticket category.
+      Only non-cancelled tickets of paid orders count as sales.
+    </p>
+
+    <div class="actions" style="margin-top: 1rem;">
+      <span><strong>{{ totals.events }}</strong> events</span>
+      <span>· <strong>{{ totals.sold }}</strong> tickets sold</span>
+      <span>· <strong>{{ totals.revenue }}</strong> TL revenue</span>
+    </div>
+  </div>
+
+  {% for ev in events %}
+    <div class="card">
+      <div class="actions" style="justify-content: space-between;">
+        <div>
+          <a href="{{ url_for('events.detail_page', event_id=ev.event_id) }}"><strong>{{ ev.title }}</strong></a>
+          <span class="badge badge-{{ ev.status }}">{{ ev.status }}</span>
+          <div class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</div>
+        </div>
+        <div style="text-align: right;">
+          <div><strong>{{ ev.sold }}</strong> / {{ ev.quota }} sold · <strong>{{ ev.revenue }}</strong> TL</div>
+          <div class="muted">
+            Occupancy {{ ev.occupancy_pct if ev.occupancy_pct is not none else 0 }}%
+            {% if ev.above_avg %}<span class="badge badge-verified">above organizer average</span>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <table style="margin-top: 0.75rem;">
+        <thead>
+          <tr>
+            <th>Ticket type</th>
+            <th>Price</th>
+            <th>Sold</th>
+            <th>Remaining</th>
+            <th>Revenue</th>
+            <th>Check-in</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in ev.categories %}
+            <tr>
+              <td>{{ c.ticket_category }}</td>
+              <td>{{ c.price }} TL</td>
+              <td>{{ c.sold }} / {{ c.quota }}</td>
+              <td>{{ c.remaining }}</td>
+              <td>{{ c.revenue }} TL</td>
+              <td class="muted">{{ c.checkin_pct ~ '%' if c.checkin_pct is not none else '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p style="margin: 0.5rem 0 0 0;">
+        <a href="{{ url_for('tickets.event_tickets_page', event_id=ev.event_id) }}">Manage ticket categories</a>
+      </p>
+    </div>
+  {% else %}
+    <div class="card"><p class="muted">No events with ticket categories yet.</p></div>
+  {% endfor %}
+{% endblock %}
