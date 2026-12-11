@@ -67,6 +67,58 @@
       </tbody>
     </table>
 
+    <h2>Tickets</h2>
+    {% if ticket_categories %}
+      {% set can_buy = event.status == 'published' %}
+      <form method="post" action="{{ url_for('orders.buy_action', event_id=event.event_id) }}">
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Remaining</th>
+              <th>Sales Period</th>
+              {% if can_buy %}<th>Quantity</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for tc in ticket_categories %}
+              <tr>
+                <td><strong>{{ tc.name }}</strong></td>
+                <td>{{ tc.price }} TL</td>
+                <td>{{ tc.remaining }} / {{ tc.quota }}</td>
+                <td class="muted">{{ tc.sales_start.strftime('%Y-%m-%d') }} &ndash; {{ tc.sales_end.strftime('%Y-%m-%d %H:%M') }}</td>
+                {% if can_buy %}
+                  <td>
+                    {% if tc.on_sale and tc.remaining > 0 %}
+                      <input type="number" name="qty_{{ tc.ticket_category_id }}" value="0" min="0" max="{{ [tc.remaining, 10] | min }}" style="width: 5rem;" />
+                    {% elif tc.remaining <= 0 %}
+                      <span class="badge badge-cancelled">sold out</span>
+                    {% else %}
+                      <span class="muted">not on sale</span>
+                    {% endif %}
+                  </td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if can_buy %}
+          {% if current_user %}
+            <p><button type="submit">Buy Tickets</button> <span class="muted">At most 10 tickets per order.</span></p>
+          {% else %}
+            <p class="muted"><a href="{{ url_for('organizers.login_page') }}">Sign in</a> to buy tickets.</p>
+          {% endif %}
+        {% endif %}
+      </form>
+    {% else %}
+      <p class="muted">No ticket categories yet.</p>
+    {% endif %}
+
+    <p style="margin-top: 1rem;">
+      <a href="{{ url_for('tickets.event_tickets_page', event_id=event.event_id) }}" class="btn">Tickets</a>
+    </p>
+
     <p style="margin-top: 1rem;">
       <a href="{{ url_for('events.list_page') }}">&larr; Back to Events</a>
       {% if can_manage %}
