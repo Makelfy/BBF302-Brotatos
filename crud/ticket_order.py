@@ -1,0 +1,233 @@
+"""crud operations for the ticket_order and ticket tables.
+author: nusret yavuz
+
+  c  buy tickets                    FR-04
+  r  my orders (Q-07), order detail FR-05
+  u  pay, refund, rename a ticket   FR-04, FR-05
+  d  delete an unpaid order         FR-05
+"""
+import secrets
+
+from psycopg.rows import dict_row
+
+from db import get_connection
+
+MAX_TICKETS_PER_ORDER = 10
+PAYMENT_METHODS = ("credit_card", "debit_card", "wallet")
+
+# tickets sold in a category (cancelled ones do not count).
+SOLD_COUNT = """
+    (SELECT count(*) FROM ticket t
+     WHERE t.ticket_category_id = tc.ticket_category_id AND t.status <> 'cancelled')
+"""
+
+# paid, no ticket used, and the event has not started (or was cancelled).
+REFUNDABLE = """
+    o.status = 'paid'
+    AND NOT EXISTS (SELECT 1 FROM ticket t
+                    WHERE t.order_id = o.order_id AND t.status = 'used')
+    AND EXISTS (SELECT 1 FROM ticket t
+                JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+                JOIN event e ON e.event_id = tc.event_id
+                WHERE t.order_id = o.order_id
+                  AND (e.status = 'cancelled' OR e.start_datetime > now()))
+"""
+
+# pending, and the event is still published and upcoming.
+PAYABLE = """
+    o.status = 'pending'
+    AND EXISTS (SELECT 1 FROM ticket t
+                JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+                JOIN event e ON e.event_id = tc.event_id
+                WHERE t.order_id = o.order_id
+                  AND e.status = 'published' AND e.start_datetime > now())
+"""
+
+# one row per order: event, ticket count and total (total is computed, not stored).
+ORDER_SUMMARY = f"""
+    SELECT o.order_id, o.status, o.payment_method, o.created_at, o.paid_at, o.refunded_at,
+           e.event_id, e.title AS event_title, e.start_datetime, e.status AS event_status,
+           count(t.ticket_id) AS ticket_count,
+           sum(t.price_paid) AS total,
+           ({REFUNDABLE}) AS can_refund,
+           ({PAYABLE}) AS can_pay
+    FROM ticket_order o
+    JOIN ticket t           ON t.order_id = o.order_id
+    JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+    JOIN event e            ON e.event_id = tc.event_id
+"""
+
+
+class PurchaseError(Exception):
+    """a purchase rule was broken; the message is shown to the user."""
+
+
+# ---------------------------------------------------------------- c ----------
+
+def buy_tickets(user_id: int, event_id: int, quantities: dict[int, int]) -> int:
+    """create a pending order and its tickets in one transaction.
+    quantities: {ticket_category_id: count}. returns the new order_id."""
+    quantities = {cid: qty for cid, qty in quantities.items() if qty > 0}
+    total = sum(quantities.values())
+    if total == 0:
+        raise PurchaseError("Choose at least one ticket.")
+    if total > MAX_TICKETS_PER_ORDER:
+        raise PurchaseError(f"You can buy at most {MAX_TICKETS_PER_ORDER} tickets in one order.")
+
+    # an exception inside the block rolls everything back.
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        # lock the event so two buyers cannot take the same last seat.
+        cur.execute("""
+            SELECT event_id, status, start_datetime > now() AS upcoming
+            FROM event
+            WHERE event_id = %(event_id)s
+            FOR UPDATE
+        """, {"event_id": event_id})
+        event = cur.fetchone()
+        if event is None or event["status"] != "published" or not event["upcoming"]:
+            raise PurchaseError("Tickets for this event are not on sale.")
+
+        # chosen categories of this event only (one order = one event).
+        cur.execute(f"""
+            SELECT tc.ticket_category_id, tc.name, tc.price, tc.quota,
+                   {SOLD_COUNT} AS sold,
+                   (now() BETWEEN tc.sales_start AND tc.sales_end) AS on_sale
+            FROM ticket_category tc
+            WHERE tc.event_id = %(event_id)s
+              AND tc.ticket_category_id = ANY(%(ids)s)
+        """, {"event_id": event_id, "ids": list(quantities)})
+        categories = cur.fetchall()
+        if len(categories) != len(quantities):
+            raise PurchaseError("A chosen ticket category does not belong to this event.")
+
+        # check sales period and remaining quota.
+        for c in categories:
+            if not c["on_sale"]:
+                raise PurchaseError(f"'{c['name']}' tickets are not on sale right now.")
+            remaining = c["quota"] - c["sold"]
+            if quantities[c["ticket_category_id"]] > remaining:
+                raise PurchaseError(f"Only {remaining} '{c['name']}' tickets are left.")
+
+        cur.execute("""
+            INSERT INTO ticket_order (user_id)
+            VALUES (%(user_id)s)
+            RETURNING order_id
+        """, {"user_id": user_id})
+        order_id = cur.fetchone()["order_id"]
+
+        # one ticket per seat; price is copied from the category.
+        cur.execute("SELECT full_name FROM users WHERE user_id = %(user_id)s", {"user_id": user_id})
+        buyer_name = cur.fetchone()["full_name"]
+        for c in categories:
+            for _ in range(quantities[c["ticket_category_id"]]):
+                cur.execute("""
+                    INSERT INTO ticket (order_id, ticket_category_id, ticket_code, price_paid, user_name)
+                    VALUES (%(order_id)s, %(category_id)s, %(code)s, %(price)s, %(name)s)
+                """, {"order_id": order_id, "category_id": c["ticket_category_id"],
+                      "code": secrets.token_hex(8), "price": c["price"], "name": buyer_name})
+        return order_id
+
+
+# ---------------------------------------------------------------- r ----------
+
+def list_orders(user_id: int) -> list[dict]:
+    """Q-07: the user's orders, newest first."""
+    sql = ORDER_SUMMARY + """
+        WHERE o.user_id = %(user_id)s
+        GROUP BY o.order_id, e.event_id
+        ORDER BY o.created_at DESC, o.order_id DESC
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"user_id": user_id})
+        return cur.fetchall()
+
+
+def get_order(order_id: int, user_id: int) -> dict | None:
+    """one order of the user with its tickets; none if not found or not theirs."""
+    sql = ORDER_SUMMARY + """
+        WHERE o.order_id = %(order_id)s AND o.user_id = %(user_id)s
+        GROUP BY o.order_id, e.event_id
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"order_id": order_id, "user_id": user_id})
+        order = cur.fetchone()
+        if order is None:
+            return None
+        cur.execute("""
+            SELECT t.ticket_id, t.ticket_code, t.user_name, t.price_paid, t.status,
+                   t.checked_in_at, tc.name AS category_name
+            FROM ticket t
+            JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+            WHERE t.order_id = %(order_id)s
+            ORDER BY t.ticket_id
+        """, {"order_id": order_id})
+        order["tickets"] = cur.fetchall()
+        return order
+
+
+# ---------------------------------------------------------------- u ----------
+
+def pay_order(order_id: int, user_id: int, payment_method: str) -> bool:
+    """mark a pending order as paid (simulated payment)."""
+    sql = f"""
+        UPDATE ticket_order o
+        SET status = 'paid', payment_method = %(payment_method)s, paid_at = now()
+        WHERE o.order_id = %(order_id)s AND o.user_id = %(user_id)s
+          AND {PAYABLE}
+        RETURNING o.order_id
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(sql, {"order_id": order_id, "user_id": user_id, "payment_method": payment_method})
+        return cur.fetchone() is not None
+
+
+def refund_order(order_id: int, user_id: int) -> bool:
+    """refund a paid order and cancel its tickets in one transaction."""
+    with get_connection() as conn, conn.cursor() as cur:
+        # lock the tickets so none is checked in during the refund.
+        cur.execute("SELECT ticket_id FROM ticket WHERE order_id = %(order_id)s FOR UPDATE",
+                    {"order_id": order_id})
+        cur.execute(f"""
+            UPDATE ticket_order o
+            SET status = 'refunded', refunded_at = now()
+            WHERE o.order_id = %(order_id)s AND o.user_id = %(user_id)s
+              AND {REFUNDABLE}
+            RETURNING o.order_id
+        """, {"order_id": order_id, "user_id": user_id})
+        if cur.fetchone() is None:
+            return False
+        # cancelled tickets free their seats.
+        cur.execute("UPDATE ticket SET status = 'cancelled' WHERE order_id = %(order_id)s",
+                    {"order_id": order_id})
+        return True
+
+
+def rename_ticket(ticket_id: int, user_id: int, attendee_name: str) -> bool:
+    """change the attendee name on a valid ticket of the user."""
+    sql = """
+        UPDATE ticket t
+        SET user_name = trim(%(name)s)
+        FROM ticket_order o
+        WHERE t.ticket_id = %(ticket_id)s
+          AND o.order_id = t.order_id
+          AND o.user_id = %(user_id)s
+          AND t.status = 'valid'
+        RETURNING t.ticket_id
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(sql, {"ticket_id": ticket_id, "user_id": user_id, "name": attendee_name})
+        return cur.fetchone() is not None
+
+
+# ---------------------------------------------------------------- d ----------
+
+def delete_pending_order(order_id: int, user_id: int) -> bool:
+    """delete an unpaid order; its tickets go with it (on delete cascade)."""
+    sql = """
+        DELETE FROM ticket_order
+        WHERE order_id = %(order_id)s AND user_id = %(user_id)s AND status = 'pending'
+        RETURNING order_id
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(sql, {"order_id": order_id, "user_id": user_id})
+        return cur.fetchone() is not None
