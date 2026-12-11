@@ -8,7 +8,9 @@ from db import get_connection
 from routes.events import events_bp
 from routes.orders import orders_bp
 from routes.organizers import organizers_bp
+from routes.tickets import tickets_bp
 from routes.users import users_bp
+from routes.venues import venues_bp
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-brotatos-secret")
@@ -16,6 +18,8 @@ app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-brotatos-secret")
 app.register_blueprint(organizers_bp)
 app.register_blueprint(users_bp)
 app.register_blueprint(events_bp)
+app.register_blueprint(venues_bp)
+app.register_blueprint(tickets_bp)
 app.register_blueprint(orders_bp)
 
 

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Venues | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="actions" style="justify-content: space-between;">
+      <div>
+        <h1 style="margin: 0 0 0.25rem 0;">Venues</h1>
+        <p class="muted" style="margin: 0;">
+          Places where events take place (FR-11). A venue used by an event cannot be deleted.
+        </p>
+      </div>
+      <a href="{{ url_for('venues.create_page') }}" class="btn">+ New Venue</a>
+    </div>
+
+    <form method="get" action="{{ url_for('venues.list_page') }}" class="actions" style="margin-top: 1rem;">
+      <input type="text" name="q" placeholder="Search name or district" value="{{ search }}" style="max-width: 16rem;" />
+      <input type="text" name="city" placeholder="City" value="{{ city }}" style="max-width: 10rem;" />
+      <label style="margin: 0; font-weight: 400;">
+        <input type="checkbox" name="mine" value="1" {% if only_mine %}checked{% endif %} /> Only venues I added
+      </label>
+      <button type="submit">Filter</button>
+      <a href="{{ url_for('venues.list_page') }}" class="btn btn-secondary">Clear</a>
+    </form>
+
+    {% if venues %}
+      <table style="margin-top: 1rem;">
+        <thead>
+          <tr>
+            <th>Venue</th>
+            <th>Location</th>
+            <th>Capacity</th>
+            <th>Events</th>
+            <th>Added by</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in venues %}
+            <tr>
+              <td><strong>{{ v.name }}</strong></td>
+              <td>
+                {{ v.district }}, {{ v.city }}
+                <div class="muted">{{ v.address }}</div>
+              </td>
+              <td>{{ v.capacity }}</td>
+              <td>{{ v.event_count }}</td>
+              <td class="muted">{{ v.created_by_name or "—" }}</td>
+              <td>
+                {% if can_manage[v.venue_id] %}
+                  <div class="actions">
+                    <a href="{{ url_for('venues.edit_page', venue_id=v.venue_id) }}" class="btn btn-secondary">Edit</a>
+                    {% if v.event_count == 0 %}
+                      <form method="post" action="{{ url_for('venues.delete_action', venue_id=v.venue_id) }}" style="margin: 0;">
+                        <button type="submit" class="btn-danger">Delete</button>
+                      </form>
+                    {% else %}
+                      <span class="muted">in use</span>
+                    {% endif %}
+                  </div>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-top: 1rem;">No venues match the current filter.</p>
+    {% endif %}
+  </div>
+{% endblock %}

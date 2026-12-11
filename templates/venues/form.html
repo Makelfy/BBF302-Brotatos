@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit Venue" if mode == "edit" else "New Venue" }} | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>{{ "Edit Venue" if mode == "edit" else "New Venue" }}</h1>
+    <p class="muted">
+      {% if mode == "edit" %}
+        Capacity cannot be lower than the total ticket quota of an upcoming event at this venue.
+      {% else %}
+        Inserts a new <code>venue</code> row. The same name cannot be used twice in one city
+        (<code>venue_name_city_uq</code>) and capacity must be greater than 0 (<code>venue_capacity_chk</code>).
+      {% endif %}
+    </p>
+
+    <form method="post" action="{{ url_for('venues.edit_page', venue_id=venue.venue_id) if mode == 'edit' else url_for('venues.create_page') }}">
+      <label for="name">Name *</label>
+      <input id="name" name="name" type="text" maxlength="150" required value="{{ form.get('name', '') }}" />
+
+      <label for="address">Address *</label>
+      <input id="address" name="address" type="text" maxlength="255" required value="{{ form.get('address', '') }}" />
+
+      <label for="district">District *</label>
+      <input id="district" name="district" type="text" maxlength="50" required value="{{ form.get('district', '') }}" />
+
+      <label for="city">City *</label>
+      <input id="city" name="city" type="text" maxlength="50" required value="{{ form.get('city', '') }}" />
+
+      <label for="capacity">Capacity *</label>
+      <input id="capacity" name="capacity" type="number" min="1" step="1" required value="{{ form.get('capacity', '') }}" style="width: 100%;" />
+
+      <div style="margin-top: 1rem;" class="actions">
+        <button type="submit">{{ "Save Changes" if mode == "edit" else "Add Venue" }}</button>
+        <a href="{{ url_for('venues.list_page') }}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

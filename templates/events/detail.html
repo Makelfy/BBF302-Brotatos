@@ -114,6 +114,10 @@
     {% endif %}
 
     <p style="margin-top: 1rem;">
+      <a href="{{ url_for('tickets.event_tickets_page', event_id=event.event_id) }}" class="btn">Tickets</a>
+    </p>
+
+    <p style="margin-top: 1rem;">
       <a href="{{ url_for('events.list_page') }}">&larr; Back to Events</a>
       {% if can_manage %}
         · <a href="{{ url_for('events.manage_page') }}">Manage Events</a>
