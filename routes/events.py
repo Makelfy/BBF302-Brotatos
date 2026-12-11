@@ -24,6 +24,7 @@ from crud.event import (
     update_event,
 )
 from crud.organizer_profile import get_organizer_profile, list_organizers
+from crud.ticket_category import list_ticket_categories
 from crud.venue import list_venues
 from db import get_connection
 from routes._auth import current_user, roles_required
@@ -95,6 +96,7 @@ def detail_page(event_id: int):
         "events/detail.html",
         event=event,
         can_manage=can_manage,
+        ticket_categories=list_ticket_categories(event_id),
     )
 
 

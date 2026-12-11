@@ -13,6 +13,7 @@
         <a href="{{ url_for('organizers.list_page') }}">Organizers</a>
         {% if current_user %}
           <a href="{{ url_for('users.profile_page') }}">My Profile</a>
+          <a href="{{ url_for('orders.list_page') }}">My Orders</a>
           <a href="{{ url_for('organizers.following_page') }}">Following</a>
           <a href="{{ url_for('organizers.my_profile_page') }}">My Organizer Profile</a>
           {% if current_user.role in ('organizer', 'admin') %}

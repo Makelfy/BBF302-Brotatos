@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.order_id }} | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="actions" style="justify-content: space-between;">
+      <div>
+        <h1 style="margin: 0 0 0.35rem 0;">Order #{{ order.order_id }}</h1>
+        <span class="badge badge-{{ order.status }}">{{ order.status }}</span>
+      </div>
+
+      <div class="actions">
+        {% if order.can_pay %}
+          <form method="post" action="{{ url_for('orders.pay_action', order_id=order.order_id) }}" class="actions" style="margin: 0;">
+            <select name="payment_method" required>
+              {% for m in payment_methods %}
+                <option value="{{ m }}">{{ payment_labels[m] }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit">Pay {{ order.total }} TL</button>
+          </form>
+        {% endif %}
+        {% if order.status == 'pending' %}
+          <form method="post" action="{{ url_for('orders.delete_action', order_id=order.order_id) }}" style="margin: 0;">
+            <button type="submit" class="btn-danger">Delete Order</button>
+          </form>
+        {% endif %}
+        {% if order.can_refund %}
+          <form method="post" action="{{ url_for('orders.refund_action', order_id=order.order_id) }}" style="margin: 0;">
+            <button type="submit" class="btn-secondary">Refund</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <table>
+      <tbody>
+        <tr>
+          <th>Event</th>
+          <td>
+            <a href="{{ url_for('events.detail_page', event_id=order.event_id) }}">{{ order.event_title }}</a>
+            {% if order.event_status == 'cancelled' %}<span class="badge badge-cancelled">event cancelled</span>{% endif %}
+          </td>
+        </tr>
+        <tr><th>Event Date</th><td>{{ order.start_datetime.strftime('%Y-%m-%d %H:%M %Z') }}</td></tr>
+        <tr><th>Total</th><td><strong>{{ order.total }} TL</strong> ({{ order.ticket_count }} tickets)</td></tr>
+        <tr><th>Ordered At</th><td class="muted">{{ order.created_at.strftime('%Y-%m-%d %H:%M %Z') }}</td></tr>
+        {% if order.paid_at %}
+          <tr><th>Paid At</th><td class="muted">{{ order.paid_at.strftime('%Y-%m-%d %H:%M %Z') }} · {{ payment_labels.get(order.payment_method, order.payment_method) }}</td></tr>
+        {% endif %}
+        {% if order.refunded_at %}
+          <tr><th>Refunded At</th><td class="muted">{{ order.refunded_at.strftime('%Y-%m-%d %H:%M %Z') }}</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+
+    {% if order.status == 'pending' %}
+      <p class="flash flash-info" style="margin-top: 1rem;">Your seats are reserved. Pay to confirm the order, or delete it to free the seats.</p>
+    {% endif %}
+
+    <h2>Tickets</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Ticket Code</th>
+          <th>Category</th>
+          <th>Price Paid</th>
+          <th>Attendee</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in order.tickets %}
+          <tr>
+            <td><code>{{ t.ticket_code }}</code></td>
+            <td>{{ t.category_name }}</td>
+            <td>{{ t.price_paid }} TL</td>
+            <td>
+              {% if t.status == 'valid' %}
+                <form method="post" action="{{ url_for('orders.rename_ticket_action', order_id=order.order_id, ticket_id=t.ticket_id) }}" class="actions" style="margin: 0;">
+                  <input type="text" name="attendee_name" value="{{ t.user_name }}" maxlength="100" required />
+                  <button type="submit" class="btn-secondary">Save</button>
+                </form>
+              {% else %}
+                {{ t.user_name }}
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge badge-{{ t.status }}">{{ t.status }}</span>
+              {% if t.checked_in_at %}<div class="muted">checked in {{ t.checked_in_at.strftime('%Y-%m-%d %H:%M') }}</div>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <p style="margin-top: 1rem;"><a href="{{ url_for('orders.list_page') }}">&larr; Back to My Orders</a></p>
+  </div>
+{% endblock %}
