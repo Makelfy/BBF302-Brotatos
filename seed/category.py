@@ -19,7 +19,7 @@ CATEGORIES = [
     ("Dans", "Dans gösterileri ve sosyal dans geceleri."),
 ]
 
-# The unique index on lower(name) also catches "konser" vs "Konser".
+# The unique index on lower(name) (Turkish ICU collation) also catches "konser" vs "Konser".
 INSERT_SQL = """
     INSERT INTO category (name, description)
     VALUES (%(name)s, %(description)s)

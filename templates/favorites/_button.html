@@ -1,0 +1,18 @@
+{# Favorite button for the event detail page (FR-03). Expects `event` in the context. #}
+{% set fav = favorite_status(event.event_id) %}
+<div class="actions" style="margin-top: 1rem;">
+  <span class="muted">&#9733; {{ fav.favorite_count }} user{{ "" if fav.favorite_count == 1 else "s" }} saved this event</span>
+  {% if current_user %}
+    {% if fav.is_favorite %}
+      <form method="post" action="{{ url_for('favorites.remove_action', event_id=event.event_id) }}" style="margin: 0;">
+        <button type="submit" class="btn-secondary">Remove from Favorites</button>
+      </form>
+    {% elif event.status == 'published' %}
+      <form method="post" action="{{ url_for('favorites.add_action', event_id=event.event_id) }}" style="margin: 0;">
+        <button type="submit">Save to Favorites</button>
+      </form>
+    {% endif %}
+  {% elif event.status == 'published' %}
+    <a href="{{ url_for('organizers.login_page') }}">Sign in to save this event</a>
+  {% endif %}
+</div>

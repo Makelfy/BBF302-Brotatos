@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Edit Category | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>Edit Category</h1>
+    <p class="muted">Updates <code>category</code> #{{ category.category_id }}. The case-insensitive unique name rule still applies.</p>
+
+    <form method="post" action="{{ url_for('categories.edit_page', category_id=category.category_id) }}">
+      <label for="name">Name *</label>
+      <input id="name" name="name" type="text" maxlength="{{ name_max_length }}" required value="{{ form.get('name', '') }}" />
+
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="3">{{ form.get('description', '') }}</textarea>
+
+      <div class="actions" style="margin-top: 1rem;">
+        <button type="submit">Save Changes</button>
+        <a href="{{ url_for('categories.admin_page') }}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

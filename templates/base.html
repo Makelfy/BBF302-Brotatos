@@ -15,6 +15,7 @@
           <a href="{{ url_for('users.profile_page') }}">My Profile</a>
           <a href="{{ url_for('orders.list_page') }}">My Orders</a>
           <a href="{{ url_for('organizers.following_page') }}">Following</a>
+          <a href="{{ url_for('favorites.list_page') }}">My Favorites</a>
           <a href="{{ url_for('organizers.my_profile_page') }}">My Organizer Profile</a>
           {% if current_user.role in ('organizer', 'admin') %}
             <a href="{{ url_for('events.manage_page') }}">Manage Events</a>
@@ -23,6 +24,7 @@
           {% endif %}
           {% if current_user.role == 'admin' %}
             <a href="{{ url_for('organizers.admin_queue_page') }}">Admin Verification</a>
+            <a href="{{ url_for('categories.admin_page') }}">Categories</a>
           {% endif %}
         {% else %}
           <a href="{{ url_for('organizers.login_page') }}">Login</a>

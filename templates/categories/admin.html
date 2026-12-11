@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Admin Categories | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>Event Categories</h1>
+    <p class="muted">
+      Q-03: every <code>category</code> with usage statistics from <code>event</code>, <code>ticket_category</code>,
+      <code>ticket</code>, <code>ticket_order</code> and <code>favorite</code> (LEFT JOIN, COUNT DISTINCT, FILTER, scalar subquery).
+      Unused categories appear with zeros. A category used by any event cannot be deleted.
+    </p>
+
+    {% if stats %}
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Events</th>
+            <th>Upcoming</th>
+            <th>Tickets sold</th>
+            <th>Revenue (TL)</th>
+            <th>Favorites</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in stats %}
+            <tr>
+              <td>
+                <strong>{{ c.name }}</strong>
+                {% if c.description %}<div class="muted">{{ c.description }}</div>{% endif %}
+              </td>
+              <td>{{ c.event_count }}</td>
+              <td>{{ c.upcoming_count }}</td>
+              <td>{{ c.tickets_sold }}</td>
+              <td>{{ "{:,.2f}".format(c.revenue) }}</td>
+              <td>{{ c.favorite_count }}</td>
+              <td>
+                <div class="actions">
+                  <a href="{{ url_for('categories.edit_page', category_id=c.category_id) }}" class="btn btn-secondary">Edit</a>
+                  {% if c.can_delete %}
+                    <form method="post" action="{{ url_for('categories.delete_action', category_id=c.category_id) }}" style="margin: 0;">
+                      <button type="submit" class="btn-danger">Delete</button>
+                    </form>
+                  {% else %}
+                    <span class="muted">in use</span>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No categories yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Add a Category</h2>
+    <p class="muted">Inserts a <code>category</code> row. Names are unique ignoring letter case with Turkish rules (<code>category_name_tr_lower_uq</code>).</p>
+    <form method="post" action="{{ url_for('categories.create_action') }}">
+      <label for="name">Name *</label>
+      <input id="name" name="name" type="text" maxlength="{{ name_max_length }}" required value="{{ form.get('name', '') }}" />
+
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="2">{{ form.get('description', '') }}</textarea>
+
+      <div style="margin-top: 1rem;">
+        <button type="submit">Add Category</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Favorite-to-Purchase Conversion</h2>
+    <p class="muted">
+      Q-10: share of favorites that the same user later turned into a paid ticket for that event
+      (CTE grouping paid user–event pairs, LEFT JOIN, GROUP BY, HAVING).
+    </p>
+    <form method="get" action="{{ url_for('categories.admin_page') }}" class="actions">
+      <label for="min_favorites" style="margin: 0;">Minimum favorites per category</label>
+      <input id="min_favorites" name="min_favorites" type="number" min="1" value="{{ min_favorites }}" style="width: 6rem; padding: 0.4rem 0.5rem; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit;" />
+      <button type="submit" class="btn-secondary">Apply</button>
+    </form>
+
+    {% if conversion %}
+      <table style="margin-top: 1rem;">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Favorites</th>
+            <th>Converted</th>
+            <th>Conversion</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in conversion %}
+            <tr>
+              <td>{{ row.name }}</td>
+              <td>{{ row.favorites }}</td>
+              <td>{{ row.converted }}</td>
+              <td>{{ row.conversion_pct }}%</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-top: 1rem;">No category has at least {{ min_favorites }} favorite(s).</p>
+    {% endif %}
+  </div>
+{% endblock %}

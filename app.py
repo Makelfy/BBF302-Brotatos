@@ -5,7 +5,9 @@ from psycopg.rows import dict_row
 
 from crud.users import get_user
 from db import get_connection
+from routes.categories import categories_bp
 from routes.events import events_bp
+from routes.favorites import favorites_bp
 from routes.orders import orders_bp
 from routes.organizers import organizers_bp
 from routes.tickets import tickets_bp
@@ -18,6 +20,8 @@ app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-brotatos-secret")
 app.register_blueprint(organizers_bp)
 app.register_blueprint(users_bp)
 app.register_blueprint(events_bp)
+app.register_blueprint(categories_bp)
+app.register_blueprint(favorites_bp)
 app.register_blueprint(venues_bp)
 app.register_blueprint(tickets_bp)
 app.register_blueprint(orders_bp)
