@@ -13,6 +13,7 @@ from datetime import datetime
 
 from psycopg.rows import dict_row
 
+from crud.ticket_order import cancel_orders_of_event
 from db import get_connection
 
 EVENT_COLUMNS = """
@@ -141,7 +142,11 @@ def cancel_event(event_id: int, organizer_id: int | None) -> bool:
     """
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(sql, {"event_id": event_id, "organizer_id": organizer_id})
-        return cur.fetchone() is not None
+        if cur.fetchone() is None:
+            return False
+        # same transaction: refund / cancel the orders and tickets of the event.
+        cancel_orders_of_event(cur, event_id)
+        return True
 
 
 # ---------------------------------------------------------------- D ----------
