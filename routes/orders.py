@@ -11,6 +11,8 @@ from crud.ticket_order import (
     buy_tickets,
     delete_pending_order,
     get_order,
+    list_event_locations,
+    list_events_with_tickets_left,
     list_orders,
     pay_order,
     refund_order,
@@ -120,3 +122,22 @@ def delete_action(order_id: int):
         return redirect(url_for("orders.list_page"))
     flash("Only unpaid (pending) orders can be deleted.", "error")
     return redirect(url_for("orders.detail_page", order_id=order_id))
+
+
+# ---------------------------------------------------------------- Q-08 -------
+
+@orders_bp.get("/tickets/available")
+def available_page():
+    """public page: events that still have tickets, filtered by city and district."""
+    city = (request.args.get("city") or "").strip() or None
+    district = (request.args.get("district") or "").strip() or None
+    events = list_events_with_tickets_left(city, district)
+    locations = list_event_locations()
+    return render_template(
+        "orders/available.html",
+        events=events,
+        cities=sorted({loc["city"] for loc in locations}),
+        districts=[loc["district"] for loc in locations if city is None or loc["city"] == city],
+        city=city or "",
+        district=district or "",
+    )
