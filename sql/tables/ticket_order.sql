@@ -12,9 +12,23 @@ CREATE TABLE IF NOT EXISTS ticket_order (
 
     CONSTRAINT ticket_order_status_chk   CHECK (status IN ('pending', 'paid', 'refunded', 'cancelled')),
     CONSTRAINT ticket_order_payment_chk  CHECK (payment_method IN ('credit_card', 'debit_card', 'wallet')),
-    CONSTRAINT ticket_order_paid_chk     CHECK (status <> 'paid' OR paid_at IS NOT NULL),
-    CONSTRAINT ticket_order_refunded_chk CHECK (status <> 'refunded' OR refunded_at IS NOT NULL)
+    -- iki yönlü: ödenmiş (ve sonra iade edilmiş) siparişte ödeme zamanı ve yöntemi var, diğerlerinde yok.
+    CONSTRAINT ticket_order_paid_chk     CHECK ((status IN ('paid', 'refunded')) = (paid_at IS NOT NULL)),
+    CONSTRAINT ticket_order_method_chk   CHECK ((payment_method IS NOT NULL) = (paid_at IS NOT NULL)),
+    -- iki yönlü: iade zamanı sadece iade edilen siparişte var.
+    CONSTRAINT ticket_order_refunded_chk CHECK ((status = 'refunded') = (refunded_at IS NOT NULL))
 );
+
+-- eski tek yönlü kısıtlar varsa yenileriyle değiştirilir (db.py / init.sql mevcut veritabanını günceller).
+ALTER TABLE ticket_order DROP CONSTRAINT IF EXISTS ticket_order_paid_chk;
+ALTER TABLE ticket_order ADD CONSTRAINT ticket_order_paid_chk
+    CHECK ((status IN ('paid', 'refunded')) = (paid_at IS NOT NULL));
+ALTER TABLE ticket_order DROP CONSTRAINT IF EXISTS ticket_order_method_chk;
+ALTER TABLE ticket_order ADD CONSTRAINT ticket_order_method_chk
+    CHECK ((payment_method IS NOT NULL) = (paid_at IS NOT NULL));
+ALTER TABLE ticket_order DROP CONSTRAINT IF EXISTS ticket_order_refunded_chk;
+ALTER TABLE ticket_order ADD CONSTRAINT ticket_order_refunded_chk
+    CHECK ((status = 'refunded') = (refunded_at IS NOT NULL));
 
 -- "Siparişlerim" sayfası kullanıcıya göre arar.
 CREATE INDEX IF NOT EXISTS ticket_order_user_idx ON ticket_order (user_id);
