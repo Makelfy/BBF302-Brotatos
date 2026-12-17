@@ -5,6 +5,7 @@ author: nusret yavuz
   r  my orders (Q-07), order detail FR-05
   u  pay, refund, rename a ticket   FR-04, FR-05
   d  delete an unpaid order         FR-05
+  u  cancel orders of a cancelled event (called by crud/event.py)
   Q-08  events with tickets left    FR-01, FR-04
 """
 import secrets
@@ -218,6 +219,32 @@ def rename_ticket(ticket_id: int, user_id: int, attendee_name: str) -> bool:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(sql, {"ticket_id": ticket_id, "user_id": user_id, "name": attendee_name})
         return cur.fetchone() is not None
+
+
+def cancel_orders_of_event(cur, event_id: int) -> None:
+    """when an event is cancelled: paid orders are refunded, pending orders are
+    cancelled and valid tickets are cancelled. runs on the caller's cursor, so it
+    is part of the same transaction as the event update."""
+    event_orders = """
+        SELECT t.order_id FROM ticket t
+        JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+        WHERE tc.event_id = %(event_id)s
+    """
+    cur.execute(f"""
+        UPDATE ticket_order SET status = 'refunded', refunded_at = now()
+        WHERE status = 'paid' AND order_id IN ({event_orders})
+    """, {"event_id": event_id})
+    cur.execute(f"""
+        UPDATE ticket_order SET status = 'cancelled'
+        WHERE status = 'pending' AND order_id IN ({event_orders})
+    """, {"event_id": event_id})
+    # used tickets keep their check-in record; only valid ones are cancelled.
+    cur.execute("""
+        UPDATE ticket SET status = 'cancelled'
+        WHERE status = 'valid'
+          AND ticket_category_id IN (SELECT ticket_category_id FROM ticket_category
+                                     WHERE event_id = %(event_id)s)
+    """, {"event_id": event_id})
 
 
 # ---------------------------------------------------------------- d ----------
