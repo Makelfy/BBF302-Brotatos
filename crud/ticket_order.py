@@ -264,8 +264,8 @@ def delete_pending_order(order_id: int, user_id: int) -> bool:
 # ---------------------------------------------------------------- Q-08 -------
 
 def list_events_with_tickets_left(city: str | None = None, district: str | None = None) -> list[dict]:
-    """Q-08: upcoming published events that still have tickets, with the lowest
-    price and the number of tickets left. none means no filter."""
+    """Q-08: upcoming published events whose tickets can be bought right now, with the
+    lowest price and the number of tickets left. none means no filter."""
     sql = """
         SELECT e.event_id,
                e.title,
@@ -291,6 +291,7 @@ def list_events_with_tickets_left(city: str | None = None, district: str | None 
           AND e.start_datetime > now()
           AND (%(city)s::varchar IS NULL OR v.city = %(city)s)
           AND (%(district)s::varchar IS NULL OR v.district = %(district)s)
+          AND now() BETWEEN tc.sales_start AND tc.sales_end
           AND tc.quota - COALESCE(s.sold, 0) > 0
         GROUP BY e.event_id, e.title, e.start_datetime, v.name, v.district, v.city
         ORDER BY e.start_datetime
