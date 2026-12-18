@@ -1,16 +1,19 @@
-"""Flask Blueprint for `ticket_category` CRUD (FR-10) and the organizer sales
-dashboard Q-06 (FR-12), with role checks (NFR-02).
+"""Flask Blueprint for `ticket_category` CRUD (FR-10), the organizer sales
+dashboard Q-06 (FR-12) and the attendee list / door check-in Q-04 (FR-09),
+with role checks (NFR-02).
 
 Responsible member: Nagehan Raziye Dinç.
 All database interactions delegate to raw-SQL functions in:
   - crud/ticket_category.py
+  - crud/attendee.py (attendee list and check-in)
   - crud/event.py   (event header and ownership)
   - crud/venue.py   (venue capacity shown on the page)
 
 Access:
   - everyone can see the ticket categories of a published event;
   - the event's organizer (or an admin) can add, edit and delete them;
-  - /organizer/sales shows the organizer's own events (all events for an admin).
+  - /organizer/sales shows the organizer's own events (all events for an admin);
+  - /events/<id>/attendees (list + check-in) is for the event's organizer or an admin.
 """
 from __future__ import annotations
 
@@ -19,6 +22,7 @@ from decimal import Decimal, InvalidOperation
 import psycopg
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
+from crud import attendee
 from crud.event import get_event
 from crud.ticket_category import (
     TicketCategoryNameExists,
@@ -30,7 +34,7 @@ from crud.ticket_category import (
 )
 from crud.venue import get_venue
 from routes._auth import current_user, roles_required
-from routes.events import _can_manage_event, _format_datetime_input, _parse_local_datetime
+from routes.events import ISTANBUL, _can_manage_event, _format_datetime_input, _parse_local_datetime
 
 tickets_bp = Blueprint("tickets", __name__)
 
@@ -254,3 +258,68 @@ def sales_page():
         totals=totals,
         is_admin=(user["role"] == "admin"),
     )
+
+
+# ---------------------------------------------------------------------------
+# Q-04 + FR-09: attendee list and door check-in
+# ---------------------------------------------------------------------------
+CHECKIN_MESSAGES = {
+    attendee.NOT_FOUND: ("error", "No ticket with code {code}."),
+    attendee.OTHER_EVENT: ("error", "Ticket {code} is not for this event."),
+    attendee.ALREADY_USED: ("error", "Ticket {code} was already used at {time} ({name})."),
+    attendee.TICKET_CANCELLED: ("error", "Ticket {code} is cancelled (refunded order or cancelled event)."),
+    attendee.NOT_PAID: ("error", "Ticket {code} belongs to an order that is not paid."),
+    attendee.EVENT_CLOSED: ("error", "Check-in is closed: it is open for published events from "
+                                     "3 hours before the start until the end."),
+    attendee.NOT_ALLOWED: ("error", "You cannot check in tickets for this event."),
+}
+
+
+@tickets_bp.get("/events/<int:event_id>/attendees")
+@roles_required("organizer", "admin")
+def attendees_page(event_id: int):
+    user = current_user()
+    summary = attendee.attendee_summary(event_id, organizer_id=_owner_filter_id(user))
+    if summary is None:
+        abort(404 if get_event(event_id) is None else 403)
+
+    status = request.args.get("status") or ""
+    search = (request.args.get("q") or "").strip()
+    attendees = attendee.list_attendees(
+        event_id, organizer_id=_owner_filter_id(user), status=status or None, search=search,
+    )
+    return render_template(
+        "tickets/attendees.html",
+        summary=summary,
+        attendees=attendees,
+        status=status,
+        search=search,
+        limit=attendee.ATTENDEE_LIST_LIMIT,
+        local=lambda dt: dt.astimezone(ISTANBUL),
+    )
+
+
+@tickets_bp.post("/events/<int:event_id>/attendees/check-in")
+@roles_required("organizer", "admin")
+def check_in_action(event_id: int):
+    user = current_user()
+    event = _load_event_or_404(event_id)
+    if not _can_manage_event(user, event):
+        abort(403)
+    code = (request.form.get("ticket_code") or "").strip().lower()
+    if not code:
+        flash("Enter a ticket code.", "error")
+        return redirect(url_for("tickets.attendees_page", event_id=event_id))
+
+    result, ticket = attendee.check_in_ticket(event_id, organizer_id=_owner_filter_id(user),
+                                              ticket_code=code)
+    if result == attendee.CHECKED_IN:
+        flash(f"Checked in: {ticket['attendee_name']} ({ticket['ticket_category']}).", "success")
+    else:
+        category, template = CHECKIN_MESSAGES[result]
+        time = (ticket["checked_in_at"].astimezone(ISTANBUL).strftime("%H:%M")
+                if ticket and ticket.get("checked_in_at") else "")
+        name = ticket["attendee_name"] if ticket else ""
+        flash(template.format(code=code, time=time, name=name), category)
+    return redirect(url_for("tickets.attendees_page", event_id=event_id))
+
