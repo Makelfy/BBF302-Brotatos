@@ -5,6 +5,8 @@ author: nusret yavuz
   r  my orders (Q-07), order detail FR-05
   u  pay, refund, rename a ticket   FR-04, FR-05
   d  delete an unpaid order         FR-05
+  u  cancel orders of a cancelled event (called by crud/event.py)
+  Q-08  events with tickets left    FR-01, FR-04
 """
 import secrets
 
@@ -219,6 +221,32 @@ def rename_ticket(ticket_id: int, user_id: int, attendee_name: str) -> bool:
         return cur.fetchone() is not None
 
 
+def cancel_orders_of_event(cur, event_id: int) -> None:
+    """when an event is cancelled: paid orders are refunded, pending orders are
+    cancelled and valid tickets are cancelled. runs on the caller's cursor, so it
+    is part of the same transaction as the event update."""
+    event_orders = """
+        SELECT t.order_id FROM ticket t
+        JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+        WHERE tc.event_id = %(event_id)s
+    """
+    cur.execute(f"""
+        UPDATE ticket_order SET status = 'refunded', refunded_at = now()
+        WHERE status = 'paid' AND order_id IN ({event_orders})
+    """, {"event_id": event_id})
+    cur.execute(f"""
+        UPDATE ticket_order SET status = 'cancelled'
+        WHERE status = 'pending' AND order_id IN ({event_orders})
+    """, {"event_id": event_id})
+    # used tickets keep their check-in record; only valid ones are cancelled.
+    cur.execute("""
+        UPDATE ticket SET status = 'cancelled'
+        WHERE status = 'valid'
+          AND ticket_category_id IN (SELECT ticket_category_id FROM ticket_category
+                                     WHERE event_id = %(event_id)s)
+    """, {"event_id": event_id})
+
+
 # ---------------------------------------------------------------- d ----------
 
 def delete_pending_order(order_id: int, user_id: int) -> bool:
@@ -231,3 +259,57 @@ def delete_pending_order(order_id: int, user_id: int) -> bool:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(sql, {"order_id": order_id, "user_id": user_id})
         return cur.fetchone() is not None
+
+
+# ---------------------------------------------------------------- Q-08 -------
+
+def list_events_with_tickets_left(city: str | None = None, district: str | None = None) -> list[dict]:
+    """Q-08: upcoming published events whose tickets can be bought right now, with the
+    lowest price and the number of tickets left. none means no filter."""
+    sql = """
+        SELECT e.event_id,
+               e.title,
+               e.start_datetime,
+               v.name                              AS venue_name,
+               v.district,
+               v.city,
+               MIN(tc.price)                       AS lowest_price,
+               SUM(tc.quota - COALESCE(s.sold, 0)) AS tickets_left
+        FROM event e
+        JOIN venue v            ON v.venue_id = e.venue_id
+        JOIN ticket_category tc ON tc.event_id = e.event_id
+        -- nested query: tickets sold per category (pending and paid orders)
+        LEFT JOIN (
+            SELECT t.ticket_category_id, COUNT(*) AS sold
+            FROM ticket t
+            JOIN ticket_order o ON o.order_id = t.order_id
+            WHERE o.status IN ('pending', 'paid')
+              AND t.status <> 'cancelled'
+            GROUP BY t.ticket_category_id
+        ) s ON s.ticket_category_id = tc.ticket_category_id
+        WHERE e.status = 'published'
+          AND e.start_datetime > now()
+          AND (%(city)s::varchar IS NULL OR v.city = %(city)s)
+          AND (%(district)s::varchar IS NULL OR v.district = %(district)s)
+          AND now() BETWEEN tc.sales_start AND tc.sales_end
+          AND tc.quota - COALESCE(s.sold, 0) > 0
+        GROUP BY e.event_id, e.title, e.start_datetime, v.name, v.district, v.city
+        ORDER BY e.start_datetime
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"city": city, "district": district})
+        return cur.fetchall()
+
+
+def list_event_locations() -> list[dict]:
+    """city and district pairs that have an upcoming published event (for the filters)."""
+    sql = """
+        SELECT DISTINCT v.city, v.district
+        FROM event e
+        JOIN venue v ON v.venue_id = e.venue_id
+        WHERE e.status = 'published' AND e.start_datetime > now()
+        ORDER BY v.city, v.district
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql)
+        return cur.fetchall()

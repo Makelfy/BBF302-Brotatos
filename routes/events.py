@@ -329,7 +329,7 @@ def publish_action(event_id: int):
 def cancel_action(event_id: int):
     user = current_user()
     if cancel_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
-        flash(f"Event #{event_id} cancelled (ticket history preserved).", "info")
+        flash(f"Event #{event_id} cancelled. Its paid orders were refunded and its tickets cancelled.", "info")
     else:
         flash("Event could not be cancelled (must be an upcoming draft or published event).", "error")
     return redirect(request.referrer or url_for("events.manage_page"))

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Tickets Available | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1 style="margin: 0 0 0.25rem 0;">Tickets Available</h1>
+    <p class="muted" style="margin: 0;">
+      Upcoming events you can buy tickets for right now, with the lowest price and the number of tickets left.
+    </p>
+
+    <form method="get" action="{{ url_for('orders.available_page') }}" class="actions" style="margin-top: 1rem;">
+      <select name="city" style="max-width: 12rem;">
+        <option value="">All cities</option>
+        {% for c in cities %}
+          <option value="{{ c }}" {% if c == city %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+      <select name="district" style="max-width: 12rem;">
+        <option value="">All districts</option>
+        {% for d in districts %}
+          <option value="{{ d }}" {% if d == district %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Filter</button>
+      <a href="{{ url_for('orders.available_page') }}" class="btn btn-secondary">Clear</a>
+    </form>
+
+    {% if events %}
+      <p class="muted" style="margin-top: 1rem;">{{ events|length }} events found.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Date</th>
+            <th>Venue</th>
+            <th>From</th>
+            <th>Tickets left</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in events %}
+            <tr>
+              <td><a href="{{ url_for('events.detail_page', event_id=e.event_id) }}"><strong>{{ e.title }}</strong></a></td>
+              <td>{{ e.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>
+                {{ e.venue_name }}
+                <div class="muted">{{ e.district }}, {{ e.city }}</div>
+              </td>
+              <td>{{ e.lowest_price }} TL</td>
+              <td>{{ e.tickets_left }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-top: 1rem;">No upcoming events with tickets left match the filter.</p>
+    {% endif %}
+  </div>
+{% endblock %}
