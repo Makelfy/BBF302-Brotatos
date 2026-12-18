@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Attendees · {{ summary.title }} | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1 style="margin: 0 0 0.35rem 0;">Attendees · {{ summary.title }}</h1>
+    <span class="badge badge-{{ summary.status }}">{{ summary.status }}</span>
+    <span class="muted" style="margin-left: 0.5rem;">
+      {{ summary.venue_name }} · {{ local(summary.start_datetime).strftime('%Y-%m-%d %H:%M') }}
+      – {{ local(summary.end_datetime).strftime('%H:%M') }} (UTC+3)
+    </span>
+
+    <div class="actions" style="margin-top: 1rem;">
+      <span><strong>{{ summary.sold }}</strong> tickets (paid)</span>
+      <span>· <strong>{{ summary.checked_in }}</strong> checked in</span>
+      <span>· <strong>{{ summary.sold - summary.checked_in }}</strong> not arrived yet</span>
+    </div>
+    {% if summary.by_category %}
+      <p class="muted" style="margin: 0.5rem 0 0 0;">
+        {% for c in summary.by_category %}{{ c.ticket_category }}: {{ c.checked_in }}/{{ c.sold }}{% if not loop.last %} · {% endif %}{% endfor %}
+      </p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top: 0;">Door check-in</h2>
+    {% if summary.checkin_open %}
+      <p class="muted">Enter (or scan) the 16-character ticket code. A ticket can be used only once.</p>
+      <form method="post" action="{{ url_for('tickets.check_in_action', event_id=summary.event_id) }}" class="actions">
+        <input type="text" name="ticket_code" placeholder="e.g. 3f9a1c0be27d4a65" maxlength="16"
+               autocomplete="off" autofocus required style="max-width: 16rem; font-family: monospace;" />
+        <button type="submit">Check in</button>
+      </form>
+    {% else %}
+      <p class="muted">
+        Check-in is closed. It opens at {{ local(summary.checkin_opens_at).strftime('%Y-%m-%d %H:%M') }}
+        (3 hours before the start) and closes when the event ends; the event must be published.
+      </p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top: 0;">Attendee list</h2>
+    <form method="get" action="{{ url_for('tickets.attendees_page', event_id=summary.event_id) }}" class="actions">
+      <input type="text" name="q" placeholder="Code, attendee name or buyer e-mail" value="{{ search }}" style="max-width: 18rem;" />
+      <select name="status" style="max-width: 12rem;">
+        <option value="" {% if not status %}selected{% endif %}>All</option>
+        <option value="valid" {% if status == 'valid' %}selected{% endif %}>Not arrived</option>
+        <option value="used" {% if status == 'used' %}selected{% endif %}>Checked in</option>
+      </select>
+      <button type="submit">Filter</button>
+      <a href="{{ url_for('tickets.attendees_page', event_id=summary.event_id) }}" class="btn btn-secondary">Clear</a>
+    </form>
+
+    {% if attendees %}
+      <table style="margin-top: 1rem;">
+        <thead>
+          <tr>
+            <th>Attendee</th>
+            <th>Ticket code</th>
+            <th>Ticket type</th>
+            <th>Bought by</th>
+            <th>Check-in</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in attendees %}
+            <tr>
+              <td><strong>{{ a.attendee_name }}</strong></td>
+              <td><code>{{ a.ticket_code }}</code></td>
+              <td>{{ a.ticket_category }}</td>
+              <td>
+                {{ a.buyer_name }}
+                <div class="muted">{{ a.buyer_email }} · order #{{ a.order_id }}</div>
+              </td>
+              <td>
+                {% if a.status == 'used' %}
+                  <span class="badge badge-published">checked in</span>
+                  <div class="muted">{{ local(a.checked_in_at).strftime('%Y-%m-%d %H:%M') }}</div>
+                {% else %}
+                  <span class="muted">not arrived</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if attendees|length == limit %}
+        <p class="muted">Showing the first {{ limit }} attendees; use the search box to find others.</p>
+      {% endif %}
+    {% else %}
+      <p class="muted" style="margin-top: 1rem;">No attendees match the current filter.</p>
+    {% endif %}
+
+    <p style="margin-top: 1rem;">
+      <a href="{{ url_for('tickets.event_tickets_page', event_id=summary.event_id) }}">&larr; Ticket categories</a>
+      · <a href="{{ url_for('tickets.sales_page') }}">Sales dashboard</a>
+    </p>
+  </div>
+{% endblock %}
