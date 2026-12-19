@@ -1,4 +1,5 @@
-"""CRUD operations for the organizer_profile table. Responsible member: Ömer Faruk Demir.
+"""CRUD operations and complex query Q-05 for the organizer_profile table.
+Responsible member: Ömer Faruk Demir.
 
 Milestone 2, section 8 (all FR-07):
   C  Apply to become an organizer   (Registered User)
@@ -6,6 +7,9 @@ Milestone 2, section 8 (all FR-07):
   U  Approve or suspend an organizer (Admin)
   U  Edit own organizer profile     (Organizer)
   D  Withdraw an application        (Registered User, only while 'pending')
+
+Complex query (Milestone 2/3, section 9):
+  Q-05  Organizer public profile stats (FR-03, FR-07)
 """
 from psycopg import errors
 from psycopg.rows import dict_row
@@ -210,3 +214,98 @@ def withdraw_application(organizer_id: int) -> bool:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(sql, {"organizer_id": organizer_id})
         return cur.fetchone() is not None
+
+
+# ---------------------------------------------------------------- Q-05 -------
+
+def get_organizer_public_profile(organizer_id: int) -> dict | None:
+    """Q-05 (FR-03, FR-07): Organizer public profile with aggregate statistics.
+
+    Tables: organizer_profile, users, follow, event, ticket_category, ticket,
+    ticket_order.
+    Techniques: scalar subquery (follower_count, avoiding join fan-out),
+    LEFT JOIN chain, COUNT(DISTINCT) with FILTER for upcoming/past events,
+    and COUNT with FILTER for paid non-cancelled tickets sold.
+    """
+    sql = """
+        SELECT
+            op.organizer_id,
+            op.display_name,
+            op.bio,
+            op.contact_email,
+            op.website,
+            op.status,
+            op.applied_at,
+            op.verified_at,
+            op.verified_by,
+            u.full_name AS user_full_name,
+            u.email     AS user_email,
+            u.role      AS user_role,
+            v.full_name AS verified_by_name,
+            (
+                SELECT COUNT(*)
+                FROM follow f
+                WHERE f.organizer_id = op.organizer_id
+            ) AS follower_count,
+            COUNT(DISTINCT e.event_id) FILTER (
+                WHERE e.status = 'published' AND e.start_datetime >= now()
+            ) AS upcoming_event_count,
+            COUNT(DISTINCT e.event_id) FILTER (
+                WHERE e.status = 'completed'
+                   OR (e.status = 'published' AND e.end_datetime < now())
+            ) AS past_event_count,
+            COUNT(t.ticket_id) FILTER (
+                WHERE o.status = 'paid' AND t.status <> 'cancelled'
+            ) AS total_tickets_sold
+        FROM organizer_profile op
+        JOIN users u                 ON u.user_id = op.organizer_id
+        LEFT JOIN users v            ON v.user_id = op.verified_by
+        LEFT JOIN event e            ON e.organizer_id = op.organizer_id
+        LEFT JOIN ticket_category tc ON tc.event_id = e.event_id
+        LEFT JOIN ticket t           ON t.ticket_category_id = tc.ticket_category_id
+        LEFT JOIN ticket_order o     ON o.order_id = t.order_id
+        WHERE op.organizer_id = %(organizer_id)s
+        GROUP BY
+            op.organizer_id, op.display_name, op.bio, op.contact_email,
+            op.website, op.status, op.applied_at, op.verified_at,
+            op.verified_by, u.full_name, u.email, u.role, v.full_name
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"organizer_id": organizer_id})
+        return cur.fetchone()
+
+
+def list_organizer_public_events(organizer_id: int) -> list[dict]:
+    """Return an organizer's public (published / completed) events with venue,
+    category, and lowest ticket price for the organizer detail page."""
+    sql = """
+        SELECT
+            e.event_id,
+            e.title,
+            e.start_datetime,
+            e.end_datetime,
+            e.status,
+            (e.status = 'published' AND e.start_datetime >= now()) AS is_upcoming,
+            v.name     AS venue_name,
+            v.district AS venue_district,
+            v.city     AS venue_city,
+            c.name     AS category_name,
+            (
+                SELECT MIN(tc.price)
+                FROM ticket_category tc
+                WHERE tc.event_id = e.event_id
+            ) AS min_price
+        FROM event e
+        JOIN venue v    ON v.venue_id = e.venue_id
+        JOIN category c ON c.category_id = e.category_id
+        WHERE e.organizer_id = %(organizer_id)s
+          AND e.status IN ('published', 'completed')
+        ORDER BY
+            (e.status = 'published' AND e.start_datetime >= now()) DESC,
+            CASE WHEN e.status = 'published' AND e.start_datetime >= now()
+                 THEN e.start_datetime END ASC,
+            e.start_datetime DESC
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"organizer_id": organizer_id})
+        return cur.fetchall()

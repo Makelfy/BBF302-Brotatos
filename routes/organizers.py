@@ -24,6 +24,8 @@ from crud.organizer_profile import (
     apply_organizer,
     approve_organizer,
     get_organizer_profile,
+    get_organizer_public_profile,
+    list_organizer_public_events,
     list_organizers,
     list_pending_applications,
     suspend_organizer,
@@ -112,19 +114,29 @@ def list_page():
 
 @organizers_bp.get("/organizers/<int:organizer_id>")
 def detail_page(organizer_id: int):
-    profile = get_organizer_profile(organizer_id)
+    profile = get_organizer_public_profile(organizer_id)
     if profile is None:
         abort(404)
 
-    follower_count = get_follower_count(organizer_id)
     user = _require_user()
+    can_view_non_verified = user is not None and (
+        user["role"] == "admin" or user["user_id"] == organizer_id
+    )
+    if profile["status"] != "verified" and not can_view_non_verified:
+        abort(404)
+
     following = is_following(user["user_id"], organizer_id) if user else False
+    events = list_organizer_public_events(organizer_id)
+    upcoming_events = [ev for ev in events if ev["is_upcoming"]]
+    past_events = [ev for ev in events if not ev["is_upcoming"]]
 
     return render_template(
         "organizers/detail.html",
         profile=profile,
-        follower_count=follower_count,
+        follower_count=profile["follower_count"],
         following=following,
+        upcoming_events=upcoming_events,
+        past_events=past_events,
     )
 
 
