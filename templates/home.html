@@ -13,9 +13,10 @@
   </div>
 
   <div class="card">
-    <h2>Users &amp; Events CRUD (FR-02, FR-08)</h2>
+    <h2>Users &amp; Events (FR-02, FR-06, FR-08)</h2>
     <ul>
       <li><a href="{{ url_for('events.list_page') }}">Browse Published Events</a></li>
+      <li><a href="{{ url_for('events.feed_page') }}">My Personalized Event Feed (FR-06, Q-01)</a> <span class="muted">(signed-in users)</span></li>
       <li><a href="{{ url_for('users.register_page') }}">Register a New Account</a> / <a href="{{ url_for('users.profile_page') }}">My Profile &amp; Password</a></li>
       <li><a href="{{ url_for('events.manage_page') }}">Manage Events (Create / Edit / Publish / Cancel / Delete)</a> <span class="muted">(organizer or admin)</span></li>
     </ul>
