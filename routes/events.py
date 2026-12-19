@@ -1,8 +1,8 @@
-"""Flask Blueprint for `event` CRUD routes (FR-08, NFR-02).
+"""Flask Blueprint for `event` CRUD and recommendation routes (FR-06, FR-08, NFR-02).
 
 Responsible member: Bahadır Karadağ.
 All database interactions delegate to raw-SQL functions in:
-  - crud/event.py
+  - crud/event.py  (CRUD + Q-01 personalized feed + Q-02 co-purchase recommendations)
   - crud/venue.py
   - crud/organizer_profile.py
 """
@@ -20,14 +20,16 @@ from crud.event import (
     delete_event,
     get_event,
     list_events,
+    personalized_feed,
     publish_event,
+    related_events_by_copurchase,
     update_event,
 )
 from crud.organizer_profile import get_organizer_profile, list_organizers
 from crud.ticket_category import list_ticket_categories
 from crud.venue import list_venues
 from db import get_connection
-from routes._auth import current_user, roles_required
+from routes._auth import current_user, login_required, roles_required
 
 events_bp = Blueprint("events", __name__)
 
@@ -73,12 +75,25 @@ def _can_manage_event(user: dict | None, event: dict) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# READ (Public): Browse published events & view event details
+# READ (Public & Personalized): Browse events, personalized feed & details
 # ---------------------------------------------------------------------------
 @events_bp.get("/events")
 def list_page():
     events = list_events(organizer_id=None, status="published")
     return render_template("events/list.html", events=events)
+
+
+@events_bp.get("/feed")
+@login_required
+def feed_page():
+    user = current_user()
+    events = personalized_feed(user["user_id"])
+    is_personalized = bool(events and events[0]["is_personalized"])
+    return render_template(
+        "events/feed.html",
+        events=events,
+        is_personalized=is_personalized,
+    )
 
 
 @events_bp.get("/events/<int:event_id>")
@@ -92,11 +107,17 @@ def detail_page(event_id: int):
     if event["status"] != "published" and not can_manage:
         abort(404)
 
+    related_events = (
+        related_events_by_copurchase(event_id)
+        if event["status"] == "published"
+        else []
+    )
     return render_template(
         "events/detail.html",
         event=event,
         can_manage=can_manage,
         ticket_categories=list_ticket_categories(event_id),
+        related_events=related_events,
     )
 
 

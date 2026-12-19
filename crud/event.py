@@ -1,4 +1,4 @@
-"""CRUD operations for the event table. Responsible member: Bahadır Karadağ.
+"""CRUD operations and complex queries for the event table. Responsible member: Bahadır Karadağ.
 
 Milestone 2, section 8 (all FR-08, role Organizer or Admin):
   C  Create an event
@@ -6,7 +6,11 @@ Milestone 2, section 8 (all FR-08, role Organizer or Admin):
   U  Edit / publish / cancel an event
   D  Delete an event
 
-Ownership: functions take `organizer_id`. An organizer passes their own user_id,
+Complex queries (Milestone 2/3, section 9):
+  Q-01  Personalized event feed for a registered user (FR-06)
+  Q-02  "People who bought tickets for this event also bought..." co-purchase recommendations
+
+Ownership: CRUD functions take `organizer_id`. An organizer passes their own user_id,
 so they can only touch their own events. An admin passes None to act on any event.
 """
 from datetime import datetime
@@ -170,3 +174,221 @@ def delete_event(event_id: int, organizer_id: int | None) -> bool:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(sql, {"event_id": event_id, "organizer_id": organizer_id})
         return cur.fetchone() is not None
+
+
+# ---------------------------------------------------------------- Q-01 -------
+
+def personalized_feed(user_id: int, limit: int = 25) -> list[dict]:
+    """Q-01 (FR-06): personalized upcoming event feed for a registered user.
+
+    Ranks upcoming published events (excluding the user's own events and any
+    event they already hold a non-cancelled ticket for) by:
+      1. Followed organizer (+4)
+      2. Category of the user's past paid tickets (+2)
+      3. Category of the user's favorited events (+1)
+      4. Popularity tie-breaker (paid tickets sold + favorites)
+      5. Soonest start time
+
+    Cold-start fallback: if the user has no matching personalized events (for
+    example a brand-new account with no follows, favorites, or purchases), the
+    WHERE clause automatically falls back to the most popular upcoming events
+    (`is_personalized = False`, reason = 'Popular upcoming event').
+
+    Techniques: multiple CTEs, UNION ALL + GROUP BY + BOOL_OR, multi-table
+    JOIN and LEFT JOIN, conditional aggregation with FILTER, correlated
+    NOT EXISTS nested subquery, CASE scoring and reason labeling, fallback
+    NOT EXISTS check.
+    """
+    sql = """
+        WITH preferred_categories AS (
+            SELECT category_id,
+                   BOOL_OR(src = 'purchase') AS from_purchase,
+                   BOOL_OR(src = 'favorite') AS from_favorite
+            FROM (
+                SELECT e.category_id, 'purchase' AS src
+                FROM ticket_order o
+                JOIN ticket t           ON t.order_id = o.order_id
+                JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+                JOIN event e            ON e.event_id = tc.event_id
+                WHERE o.user_id = %(user_id)s
+                  AND o.status = 'paid'
+                  AND t.status <> 'cancelled'
+                UNION ALL
+                SELECT e.category_id, 'favorite' AS src
+                FROM favorite f
+                JOIN event e ON e.event_id = f.event_id
+                WHERE f.user_id = %(user_id)s
+            ) signals
+            GROUP BY category_id
+        ),
+        event_sales AS (
+            SELECT tc.event_id,
+                   MIN(tc.price) AS min_price,
+                   COUNT(t.ticket_id) FILTER (
+                       WHERE o.status = 'paid' AND t.status <> 'cancelled'
+                   ) AS tickets_sold
+            FROM ticket_category tc
+            LEFT JOIN ticket t       ON t.ticket_category_id = tc.ticket_category_id
+            LEFT JOIN ticket_order o ON o.order_id = t.order_id
+            GROUP BY tc.event_id
+        ),
+        event_favorites AS (
+            SELECT event_id, COUNT(*) AS favorite_count
+            FROM favorite
+            GROUP BY event_id
+        ),
+        scored AS (
+            SELECT e.event_id, e.title, e.start_datetime, e.end_datetime,
+                   e.organizer_id, op.display_name AS organizer_name,
+                   e.venue_id,     v.name          AS venue_name,
+                   v.district      AS venue_district,
+                   v.city          AS venue_city,
+                   e.category_id,  c.name          AS category_name,
+                   es.min_price,
+                   COALESCE(es.tickets_sold, 0)    AS tickets_sold,
+                   COALESCE(ef.favorite_count, 0)  AS favorite_count,
+                   (fl.follow_id IS NOT NULL)      AS is_followed,
+                   COALESCE(pc.from_purchase, FALSE) AS in_bought_category,
+                   COALESCE(pc.from_favorite, FALSE) AS in_favorited_category,
+                   (CASE WHEN fl.follow_id IS NOT NULL THEN 4 ELSE 0 END
+                    + CASE WHEN COALESCE(pc.from_purchase, FALSE) THEN 2 ELSE 0 END
+                    + CASE WHEN COALESCE(pc.from_favorite, FALSE) THEN 1 ELSE 0 END) AS relevance_score
+            FROM event e
+            JOIN organizer_profile op         ON op.organizer_id = e.organizer_id
+            JOIN venue v                      ON v.venue_id      = e.venue_id
+            JOIN category c                   ON c.category_id   = e.category_id
+            LEFT JOIN follow fl               ON fl.organizer_id = e.organizer_id
+                                             AND fl.user_id      = %(user_id)s
+            LEFT JOIN preferred_categories pc ON pc.category_id  = e.category_id
+            LEFT JOIN event_sales es          ON es.event_id     = e.event_id
+            LEFT JOIN event_favorites ef      ON ef.event_id     = e.event_id
+            WHERE e.status = 'published'
+              AND e.start_datetime > now()
+              AND e.organizer_id <> %(user_id)s
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM ticket_order o2
+                  JOIN ticket t2           ON t2.order_id = o2.order_id
+                  JOIN ticket_category tc2 ON tc2.ticket_category_id = t2.ticket_category_id
+                  WHERE o2.user_id = %(user_id)s
+                    AND tc2.event_id = e.event_id
+                    AND o2.status IN ('pending', 'paid')
+                    AND t2.status <> 'cancelled'
+              )
+        )
+        SELECT event_id, title, start_datetime, end_datetime,
+               organizer_id, organizer_name,
+               venue_id, venue_name, venue_district, venue_city,
+               category_id, category_name,
+               min_price, tickets_sold, favorite_count,
+               is_followed, in_bought_category, in_favorited_category,
+               relevance_score,
+               (relevance_score > 0) AS is_personalized,
+               CASE
+                   WHEN is_followed AND (in_bought_category OR in_favorited_category)
+                       THEN 'You follow this organizer & like ' || category_name
+                   WHEN is_followed
+                       THEN 'You follow this organizer'
+                   WHEN in_bought_category AND in_favorited_category
+                       THEN 'Based on your tickets & favorites in ' || category_name
+                   WHEN in_bought_category
+                       THEN 'Based on your past tickets in ' || category_name
+                   WHEN in_favorited_category
+                       THEN 'Matches your favorited category: ' || category_name
+                   ELSE 'Popular upcoming event'
+               END AS reason
+        FROM scored
+        WHERE relevance_score > 0
+           OR NOT EXISTS (SELECT 1 FROM scored WHERE relevance_score > 0)
+        ORDER BY relevance_score DESC,
+                 (tickets_sold + favorite_count) DESC,
+                 start_datetime ASC
+        LIMIT %(limit)s
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"user_id": user_id, "limit": limit})
+        return cur.fetchall()
+
+
+# ---------------------------------------------------------------- Q-02 -------
+
+def related_events_by_copurchase(
+    event_id: int,
+    limit: int = 6,
+    min_shared_buyers: int = 1,
+) -> list[dict]:
+    """Q-02: 'People who bought tickets for this event also bought...'
+
+    Finds other upcoming published events that still have available ticket
+    quota and share at least `min_shared_buyers` paid ticket buyers with
+    `event_id`, ordered by the number of shared buyers descending, then soonest
+    start time.
+
+    Techniques: CTE (`buyer_events`), self-join on `buyer_events` (`b1`/`b2`)
+    to pair distinct events bought by the same user, multi-table JOINs for
+    event details, correlated EXISTS nested query with an inner COUNT subquery
+    to exclude sold-out events, correlated scalar subquery for lowest price,
+    GROUP BY, COUNT(DISTINCT), HAVING.
+    """
+    sql = """
+        WITH buyer_events AS (
+            SELECT DISTINCT o.user_id, tc.event_id
+            FROM ticket_order o
+            JOIN ticket t           ON t.order_id = o.order_id
+            JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+            WHERE o.status = 'paid'
+              AND t.status <> 'cancelled'
+        )
+        SELECT e.event_id,
+               e.title,
+               e.start_datetime,
+               e.organizer_id,
+               op.display_name AS organizer_name,
+               v.name          AS venue_name,
+               v.district      AS venue_district,
+               v.city          AS venue_city,
+               c.name          AS category_name,
+               COUNT(DISTINCT b2.user_id) AS shared_buyers,
+               (SELECT MIN(tc2.price)
+                FROM ticket_category tc2
+                WHERE tc2.event_id = e.event_id) AS min_price
+        FROM buyer_events b1
+        JOIN buyer_events b2      ON b2.user_id = b1.user_id
+                                 AND b2.event_id <> b1.event_id
+        JOIN event e              ON e.event_id      = b2.event_id
+        JOIN organizer_profile op ON op.organizer_id = e.organizer_id
+        JOIN venue v              ON v.venue_id      = e.venue_id
+        JOIN category c           ON c.category_id   = e.category_id
+        WHERE b1.event_id = %(event_id)s
+          AND e.status = 'published'
+          AND e.start_datetime > now()
+          AND EXISTS (
+              SELECT 1
+              FROM ticket_category tc_avail
+              WHERE tc_avail.event_id = e.event_id
+                AND tc_avail.quota > (
+                    SELECT COUNT(*)
+                    FROM ticket t_sold
+                    JOIN ticket_order o_sold ON o_sold.order_id = t_sold.order_id
+                    WHERE t_sold.ticket_category_id = tc_avail.ticket_category_id
+                      AND o_sold.status IN ('pending', 'paid')
+                      AND t_sold.status <> 'cancelled'
+                )
+          )
+        GROUP BY e.event_id, e.title, e.start_datetime,
+                 e.organizer_id, op.display_name,
+                 v.name, v.district, v.city, c.name
+        HAVING COUNT(DISTINCT b2.user_id) >= %(min_shared_buyers)s
+        ORDER BY shared_buyers DESC, e.start_datetime ASC
+        LIMIT %(limit)s
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            sql,
+            {
+                "event_id": event_id,
+                "min_shared_buyers": min_shared_buyers,
+                "limit": limit,
+            },
+        )
+        return cur.fetchall()

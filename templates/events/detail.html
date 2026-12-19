@@ -126,4 +126,52 @@
       {% endif %}
     </p>
   </div>
+
+  {% if event.status == 'published' %}
+    <div class="card">
+      <h2 style="margin-top: 0;">People Who Bought Tickets for This Event Also Bought</h2>
+      <p class="muted" style="margin-top: 0;">
+        Q-02: upcoming published events with available tickets that share paid ticket buyers with this event.
+      </p>
+
+      {% if related_events %}
+        <table>
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Category</th>
+              <th>Starts</th>
+              <th>From</th>
+              <th>Co-Buyers</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for rel in related_events %}
+              <tr>
+                <td>
+                  <a href="{{ url_for('events.detail_page', event_id=rel.event_id) }}">
+                    <strong>{{ rel.title }}</strong>
+                  </a>
+                  <div class="muted">
+                    {{ rel.venue_name }} ({{ rel.venue_district }}, {{ rel.venue_city }}) ·
+                    <a href="{{ url_for('organizers.detail_page', organizer_id=rel.organizer_id) }}">{{ rel.organizer_name }}</a>
+                  </div>
+                </td>
+                <td>{{ rel.category_name }}</td>
+                <td class="muted">{{ rel.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>{{ "%.2f TL"|format(rel.min_price) if rel.min_price is not none else "—" }}</td>
+                <td>
+                  <span class="badge badge-used">
+                    {{ rel.shared_buyers }} shared buyer{{ "" if rel.shared_buyers == 1 else "s" }}
+                  </span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted" style="margin-bottom: 0;">No co-purchase recommendations for this event yet.</p>
+      {% endif %}
+    </div>
+  {% endif %}
 {% endblock %}
