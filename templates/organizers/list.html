@@ -3,8 +3,13 @@
 
 {% block content %}
   <div class="card">
-    <h1>Verified Organizers</h1>
-    <p class="muted">Showing verified <code>organizer_profile</code> rows with follower counts (<code>COUNT</code> + <code>GROUP BY</code>).</p>
+    <div class="actions" style="justify-content: space-between;">
+      <div>
+        <h1 style="margin: 0 0 0.25rem 0;">Verified Organizers</h1>
+        <p class="muted" style="margin: 0;">Showing verified <code>organizer_profile</code> rows with follower counts (<code>COUNT</code> + <code>GROUP BY</code>).</p>
+      </div>
+      <a href="{{ url_for('organizers.top_page') }}" class="btn btn-secondary">Top Organizers (Q-09)</a>
+    </div>
 
     {% if organizers %}
       <table>

@@ -17,6 +17,7 @@ from crud.follow import (
     get_follower_counts,
     is_following,
     list_followed_organizers,
+    list_most_followed_organizers,
     unfollow_organizer,
 )
 from crud.organizer_profile import (
@@ -181,6 +182,32 @@ def following_page():
         "organizers/following.html",
         followed=followed,
         follower_counts=counts,
+    )
+
+
+@organizers_bp.get("/organizers/top")
+def top_page():
+    """Q-09 (FR-03): Most-followed verified organizers with recent growth."""
+    raw_days = request.args.get("days", "30").strip()
+    try:
+        days = int(raw_days)
+    except ValueError:
+        days = 30
+    if days not in (7, 30, 90):
+        days = 30
+
+    organizers = list_most_followed_organizers(limit=25, days=days)
+    user = _require_user()
+    followed_ids = (
+        {row["organizer_id"] for row in list_followed_organizers(user["user_id"])}
+        if user
+        else set()
+    )
+    return render_template(
+        "organizers/top.html",
+        organizers=organizers,
+        days=days,
+        followed_ids=followed_ids,
     )
 
 

@@ -1,10 +1,14 @@
-"""CRUD operations for the follow table. Responsible member: Ömer Faruk Demir.
+"""CRUD operations and complex query Q-09 for the follow table.
+Responsible member: Ömer Faruk Demir.
 
 Milestone 2, section 8 (all FR-03):
   C  Follow an organizer       (Registered User — verified organizers only)
   R  View followed organizers  (Registered User — newest follow first)
   R  Show follower count       (Everyone — COUNT with GROUP BY)
   D  Unfollow an organizer     (Registered User)
+
+Complex query (Milestone 2/3, section 9):
+  Q-09  Most-followed organizers with recent 30-day growth and RANK() (FR-03)
 """
 from psycopg import errors
 from psycopg.rows import dict_row
@@ -125,3 +129,44 @@ def unfollow_organizer(user_id: int, organizer_id: int) -> bool:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(sql, {"user_id": user_id, "organizer_id": organizer_id})
         return cur.fetchone() is not None
+
+
+# ---------------------------------------------------------------- Q-09 -------
+
+def list_most_followed_organizers(limit: int = 25, days: int = 30) -> list[dict]:
+    """Q-09 (FR-03): Most-followed verified organizers ranked by followers,
+    alongside recent follower growth over the last `days` days (default 30).
+
+    Tables: follow, organizer_profile.
+    Techniques: LEFT JOIN, COUNT, conditional aggregation with FILTER
+    (followed in the last N days), GROUP BY, and RANK() window function.
+    """
+    sql = """
+        SELECT
+            RANK() OVER (ORDER BY COUNT(f.follow_id) DESC) AS follower_rank,
+            op.organizer_id,
+            op.display_name,
+            op.bio,
+            op.contact_email,
+            op.website,
+            op.status,
+            COUNT(f.follow_id) AS follower_count,
+            COUNT(f.follow_id) FILTER (
+                WHERE f.followed_at >= now() - make_interval(days => %(days)s)
+            ) AS recent_follows
+        FROM organizer_profile op
+        LEFT JOIN follow f ON f.organizer_id = op.organizer_id
+        WHERE op.status = 'verified'
+        GROUP BY
+            op.organizer_id,
+            op.display_name,
+            op.bio,
+            op.contact_email,
+            op.website,
+            op.status
+        ORDER BY follower_rank ASC, recent_follows DESC, op.display_name ASC
+        LIMIT %(limit)s
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"limit": limit, "days": days})
+        return cur.fetchall()
