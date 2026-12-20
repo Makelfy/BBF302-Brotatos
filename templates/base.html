@@ -36,18 +36,10 @@
       </nav>
 
       <div class="actions">
-        <form class="user-switcher" method="post" action="{{ url_for('organizers.switch_user') }}">
-          <label for="dev-user-select" style="margin: 0; font-weight: 400;">Act as:</label>
-          <select id="dev-user-select" name="user_id" onchange="this.form.submit()">
-            <option value="">Visitor (not signed in)</option>
-            {% for u in switchable_users %}
-              <option value="{{ u.user_id }}" {% if current_user and current_user.user_id == u.user_id %}selected{% endif %}>
-                {{ u.full_name }} [{{ u.role }}] — {{ u.email }}
-              </option>
-            {% endfor %}
-          </select>
-        </form>
         {% if current_user %}
+          <span class="muted" style="color: #cbd5e1;">
+            {{ current_user.full_name }} ({{ current_user.role }})
+          </span>
           <form method="post" action="{{ url_for('organizers.logout_action') }}" style="margin: 0;">
             <button type="submit" class="btn-secondary">Logout</button>
           </form>
