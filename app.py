@@ -5,6 +5,7 @@ from psycopg.rows import dict_row
 
 from crud.users import get_user
 from db import get_connection
+from routes.admin_users import admin_users_bp
 from routes.categories import categories_bp
 from routes.events import events_bp
 from routes.favorites import favorites_bp
@@ -25,6 +26,7 @@ app.register_blueprint(favorites_bp)
 app.register_blueprint(venues_bp)
 app.register_blueprint(tickets_bp)
 app.register_blueprint(orders_bp)
+app.register_blueprint(admin_users_bp)
 
 
 def _list_switchable_users(limit: int = 15) -> list[dict]:
