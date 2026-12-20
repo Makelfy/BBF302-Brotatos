@@ -5,7 +5,7 @@
   <div class="card">
     <h1 style="margin: 0 0 0.25rem 0;">Tickets Available</h1>
     <p class="muted" style="margin: 0;">
-      Upcoming events you can buy tickets for right now, with the lowest price and the number of tickets left.
+      Search upcoming events you can buy tickets for right now, with the lowest price and the number of tickets left.
     </p>
 
     <form method="get" action="{{ url_for('orders.available_page') }}" class="actions" style="margin-top: 1rem;">
@@ -21,6 +21,16 @@
           <option value="{{ d }}" {% if d == district %}selected{% endif %}>{{ d }}</option>
         {% endfor %}
       </select>
+      <input type="search" name="q" value="{{ q }}" placeholder="Search title or description" maxlength="100" style="max-width: 16rem;">
+      <select name="category" style="max-width: 12rem;">
+        <option value="">All categories</option>
+        {% for c in categories %}
+          <option value="{{ c.category_id }}" {% if c.category_id == category_id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+      <label class="muted">From <input type="date" name="date_from" value="{{ date_from }}"></label>
+      <label class="muted">To <input type="date" name="date_to" value="{{ date_to }}"></label>
+      <input type="number" name="max_price" value="{{ max_price }}" min="0" step="1" placeholder="Max price (TL)" style="max-width: 9rem;">
       <button type="submit">Filter</button>
       <a href="{{ url_for('orders.available_page') }}" class="btn btn-secondary">Clear</a>
     </form>
@@ -40,7 +50,10 @@
         <tbody>
           {% for e in events %}
             <tr>
-              <td><a href="{{ url_for('events.detail_page', event_id=e.event_id) }}"><strong>{{ e.title }}</strong></a></td>
+              <td>
+                <a href="{{ url_for('events.detail_page', event_id=e.event_id) }}"><strong>{{ e.title }}</strong></a>
+                <div class="muted">{{ e.category_name }}</div>
+              </td>
               <td>{{ e.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
               <td>
                 {{ e.venue_name }}

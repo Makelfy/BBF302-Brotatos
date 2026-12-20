@@ -3,8 +3,13 @@ author: nusret yavuz
 """
 from __future__ import annotations
 
+import re
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
+from crud.category import list_categories
 from crud.ticket_order import (
     PAYMENT_METHODS,
     PurchaseError,
@@ -126,18 +131,59 @@ def delete_action(order_id: int):
 
 # ---------------------------------------------------------------- Q-08 -------
 
+def _parse_date(text: str | None) -> date | None:
+    try:
+        return date.fromisoformat(text) if text else None
+    except ValueError:
+        return None
+
+
+def _parse_price(text: str | None) -> Decimal | None:
+    try:
+        price = Decimal(text) if text else None
+    except InvalidOperation:
+        return None
+    if price is None or not price.is_finite() or price < 0:
+        return None
+    return min(price, Decimal(10**9))  # a huge number means no price limit
+
+
 @orders_bp.get("/tickets/available")
 def available_page():
-    """public page: events that still have tickets, filtered by city and district."""
-    city = (request.args.get("city") or "").strip() or None
-    district = (request.args.get("district") or "").strip() or None
-    events = list_events_with_tickets_left(city, district)
+    """public page: events that still have tickets, with search filters (FR-01)."""
+    # query string values; nul bytes are removed because postgresql rejects them.
+    args = {k: v.replace("\x00", "").strip() for k, v in request.args.items()}
+    city = args.get("city") or None
+    district = args.get("district") or None
+    keyword = args.get("q", "")[:100] or None
+    category = args.get("category", "")
+    category_id = int(category) if re.fullmatch(r"[0-9]{1,9}", category) else None
+    date_from = _parse_date(args.get("date_from"))
+    date_to = _parse_date(args.get("date_to"))
+    max_price = _parse_price(args.get("max_price"))
+
+    # a filter the user typed but we could not read is ignored, with a message.
+    if args.get("date_from") and date_from is None or args.get("date_to") and date_to is None:
+        flash("Dates must be in YYYY-MM-DD format; that date filter was ignored.", "error")
+    if args.get("max_price") and max_price is None:
+        flash("The maximum price must be a number of 0 or more; it was ignored.", "error")
+    if date_from and date_to and date_from > date_to:
+        flash("The start date is after the end date, so no event can match.", "error")
+
+    events = list_events_with_tickets_left(city, district, keyword, category_id,
+                                           date_from, date_to, max_price)
     locations = list_event_locations()
     return render_template(
         "orders/available.html",
         events=events,
         cities=sorted({loc["city"] for loc in locations}),
         districts=[loc["district"] for loc in locations if city is None or loc["city"] == city],
+        categories=list_categories(),
         city=city or "",
         district=district or "",
+        q=keyword or "",
+        category_id=category_id,
+        date_from=date_from.isoformat() if date_from else "",
+        date_to=date_to.isoformat() if date_to else "",
+        max_price=args.get("max_price", "") if max_price is not None else "",
     )
