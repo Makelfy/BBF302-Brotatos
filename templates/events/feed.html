@@ -1,24 +1,20 @@
 {% extends "base.html" %}
-{% block title %}My Feed | Brotatos{% endblock %}
+{% block title %}Bana özel · yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
+<p class="breadcrumb">Etkinlikler</p>
+  <div class="card workspace-card">
     <div class="actions" style="justify-content: space-between;">
       <div>
-        <h1 style="margin: 0 0 0.25rem 0;">Personalized Event Feed</h1>
-        <p class="muted" style="margin: 0;">
-          Q-01 (FR-06): upcoming published events ranked by organizers you follow and categories from your
-          past tickets and favorites, excluding events you already hold tickets for.
-        </p>
+        <h1 style="margin: 0 0 0.25rem 0;">Bana özel</h1>
+        <p class="muted">Takip ettiğin organizatörlere, favorilerine ve geçmiş biletlerine göre yaklaşan etkinlikler.</p>
       </div>
-      <a href="{{ url_for('events.list_page') }}" class="btn btn-secondary">All Events</a>
+      <a href="{{ url_for('events.list_page') }}" class="btn btn-secondary">Tüm etkinlikler</a>
     </div>
 
     {% if events and not is_personalized %}
       <div class="flash flash-info" style="margin-top: 1rem;">
-        You don't have matching follows, favorites, or past purchases yet — showing popular upcoming events instead.
-        <a href="{{ url_for('organizers.list_page') }}">Follow organizers</a> or
-        <a href="{{ url_for('events.list_page') }}">favorite events</a> to personalize your feed.
+        Sana özel öneriler için henüz yeterli veri yok. Şimdilik popüler etkinlikleri gösteriyoruz.
       </div>
     {% endif %}
 
@@ -26,12 +22,12 @@
       <table style="margin-top: 1rem;">
         <thead>
           <tr>
-            <th>Event</th>
-            <th>Category</th>
-            <th>Starts</th>
-            <th>From</th>
-            <th>Organizer</th>
-            <th>Why Recommended</th>
+            <th>Etkinlik</th>
+            <th>Kategori</th>
+            <th>Başlangıç</th>
+            <th>En düşük fiyat</th>
+            <th>Organizatör</th>
+            <th>Öneri nedeni</th>
           </tr>
         </thead>
         <tbody>
@@ -53,11 +49,11 @@
               </td>
               <td>
                 {% if ev.is_followed %}
-                  <span class="badge badge-verified">Following</span>
+                  <span class="badge badge-verified">Takip ediliyor</span>
                 {% elif ev.in_bought_category or ev.in_favorited_category %}
-                  <span class="badge badge-used">Interest</span>
+                  <span class="badge badge-used">İlgi alanı</span>
                 {% else %}
-                  <span class="badge badge-completed">Popular</span>
+                  <span class="badge badge-completed">Popüler</span>
                 {% endif %}
                 <div class="muted">{{ ev.reason }}</div>
               </td>
@@ -66,7 +62,7 @@
         </tbody>
       </table>
     {% else %}
-      <p class="muted" style="margin-top: 1rem;">No upcoming published events are available right now.</p>
+      <p class="muted" style="margin-top: 1rem;">Henüz yaklaşan etkinlik yok.</p>
     {% endif %}
   </div>
 {% endblock %}

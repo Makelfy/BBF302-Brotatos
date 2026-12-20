@@ -1,54 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Events | Brotatos{% endblock %}
-
+{% from "_photo.html" import photo %}
+{% block title %}Etkinlikler · yerel.{% endblock %}
 {% block content %}
-  <div class="card">
-    <div class="actions" style="justify-content: space-between;">
-      <div>
-        <h1 style="margin: 0 0 0.25rem 0;">Published Events</h1>
-        <p class="muted" style="margin: 0;">Showing published <code>event</code> rows joined with <code>organizer_profile</code>, <code>venue</code>, and <code>category</code>.</p>
-      </div>
-      {% if current_user and current_user.role in ('organizer', 'admin') %}
-        <a href="{{ url_for('events.create_page') }}" class="btn">+ Create Event</a>
-      {% endif %}
+<div class="page-heading"><h1>Etkinlikler</h1>
+{% if current_user and current_user.role in ('organizer','admin') %}<a class="btn btn-primary" href="{{ url_for('events.create_page') }}">+ Etkinlik ekle</a>{% endif %}</div>
+<div class="filters">
+  <label>Etkinlik ara<input type="search" data-filter="#events" placeholder="Etkinlik, mekân veya kategori" value="{{ request.args.get('q','') }}"></label>
+  {% for field,label in [('category_name','Kategori'),('venue_city','Şehir')] %}
+  <label>{{ label }}<select data-key="{{ field }}"><option value="">Tümü</option>
+  {% for val in events|map(attribute=field)|unique|sort %}<option>{{ val }}</option>{% endfor %}</select></label>
+  {% endfor %}
+</div>
+<div class="event-grid" id="events">
+{% for ev in events %}
+  <article class="panel event-card" data-category_name="{{ ev.category_name }}" data-venue_city="{{ ev.venue_city }}">
+    {{ photo(ev) }}
+    <div class="body">
+      <span class="eyebrow">{{ ev.category_name }} · {{ ev.venue_city }}</span>
+      <h2><a href="{{ url_for('events.detail_page',event_id=ev.event_id) }}">{{ ev.title }}</a></h2>
+      <strong>{{ ev.start_datetime.strftime('%d.%m.%Y · %H:%M') }}</strong>
+      <p>{{ ev.venue_name }} · {{ ev.venue_district }}</p>
+      <a href="{{ url_for('organizers.detail_page',organizer_id=ev.organizer_id) }}">{{ ev.organizer_name }}</a>
+      <p><a class="btn btn-primary" href="{{ url_for('events.detail_page',event_id=ev.event_id) }}">İncele ↗</a></p>
     </div>
-
-    {% if events %}
-      <table style="margin-top: 1rem;">
-        <thead>
-          <tr>
-            <th>Event</th>
-            <th>Category</th>
-            <th>Venue</th>
-            <th>Starts</th>
-            <th>Organizer</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for ev in events %}
-            <tr>
-              <td>
-                <a href="{{ url_for('events.detail_page', event_id=ev.event_id) }}">
-                  <strong>{{ ev.title }}</strong>
-                </a>
-              </td>
-              <td>{{ ev.category_name }}</td>
-              <td>
-                {{ ev.venue_name }}
-                <div class="muted">{{ ev.venue_district }}, {{ ev.venue_city }}</div>
-              </td>
-              <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
-              <td>
-                <a href="{{ url_for('organizers.detail_page', organizer_id=ev.organizer_id) }}">
-                  {{ ev.organizer_name }}
-                </a>
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p class="muted" style="margin-top: 1rem;">No published events found yet.</p>
-    {% endif %}
-  </div>
+  </article>
+{% endfor %}
+</div>
+<p data-empty {% if events %}hidden{% endif %} role="status">Etkinlik bulunamadı. <a href="{{ url_for('events.list_page') }}">Filtreleri temizle</a></p>
 {% endblock %}

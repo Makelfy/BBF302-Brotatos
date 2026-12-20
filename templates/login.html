@@ -1,25 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Login | Brotatos{% endblock %}
+{% block title %}Giriş | yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
-    <h1>Sign In</h1>
-    <p class="muted">
-      Demo accounts (password: <code>Brotatos123!</code>):
-      <code>admin@brotatos.test</code>, <code>organizer@brotatos.test</code>, <code>user@brotatos.test</code>
-    </p>
+  <section class="auth-shell">
+    <div class="auth-art" aria-hidden="true">
+      <img src="{{ url_for('static',filename='img/concert.jpg') }}" alt="">
+      <div><span>yerel.</span><strong>Sahne senin.</strong></div>
+    </div>
+    <div class="auth-body">
+    <h1>Giriş yap</h1>
+    <p class="muted">Biletlerine ve favorilerine ulaşmak için hesabına giriş yap.</p>
 
-    <form method="post" action="{{ url_for('organizers.login_page') }}">
-      <label for="email">E-mail</label>
-      <input id="email" name="email" type="email" required placeholder="user@brotatos.test" />
+    <form data-auth data-kind="{{ auth_target.get('origin','') }}" data-id="{{ auth_target.get('item','') }}" method="post" action="{{ url_for('organizers.login_page',**auth_target) }}">
+      <label for="email">E-posta</label>
+      <input id="email" autocomplete="username" name="email" type="email" required maxlength="255" placeholder="ornek@eposta.com" value="{{ request.form.get('email','') }}"  />
 
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" required />
+      <label for="password">Şifre</label>
+      <input id="password" autocomplete="current-password" name="password" type="password" required />
 
-      <div style="margin-top: 1rem;" class="actions">
-        <button type="submit">Sign In</button>
-        <a href="{{ url_for('users.register_page') }}" class="muted">Need an account? Register</a>
+      <div class="auth-switch">
+        <button class="btn btn-primary wide" type="submit">Giriş yap</button>
+        <a href="{{ url_for('users.register_page',**auth_target) }}" class="muted">Hesabın yok mu? Hesap oluştur</a>
       </div>
     </form>
-  </div>
+    </div>
+  </section>
 {% endblock %}

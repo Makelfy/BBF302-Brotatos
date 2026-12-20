@@ -1,148 +1,107 @@
 {% extends "base.html" %}
-{% block title %}{{ event.title }} | Brotatos{% endblock %}
+{% block title %}{{ event.title }} | yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
-    <div class="actions" style="justify-content: space-between;">
-      <div>
-        <h1 style="margin: 0 0 0.35rem 0;">{{ event.title }}</h1>
-        <span class="badge badge-{{ event.status }}">{{ event.status }}</span>
-        <span class="muted" style="margin-left: 0.5rem;">{{ event.category_name }}</span>
-      </div>
-
+{% from "_photo.html" import photo %}
+<p class="breadcrumb">Katılımcı / Etkinlik</p>
+<h1 class="hero-title">{{ 'Biletini seç, şehre karış.' if event.status == 'published' else event.title }}</h1>
+<div class="checkout-layout">
+  <div>
+    <article class="panel event-feature">
+      {{ photo(event) }}
+      <p class="eyebrow">{{ event.category_name }} · {{ event.venue_city }}</p>
+      <h2>{{ event.title }}</h2>
+      <strong>{{ event.start_datetime.strftime('%d.%m.%Y · %H:%M') }} – {{ event.end_datetime.strftime('%d.%m.%Y · %H:%M') }}</strong>
+      <p>{{ event.venue_name }} · {{ event.venue_district }}, {{ event.venue_city }}</p>
+      <a href="{{ url_for('organizers.detail_page', organizer_id=event.organizer_id) }}">{{ event.organizer_name }}</a>
+      {% if event.description %}<p>{{ event.description }}</p>{% endif %}
+      {% include "favorites/_button.html" %}
+    </article>
+    <h2>Bilet türleri</h2>
+    <div class="ticket-types">
+      {% for tc in ticket_categories %}
+      <section class="ticket-option panel">
+        <div><h3>{{ tc.name }}</h3>
+          <p class="muted">{{ tc.remaining }} / {{ tc.quota }} bilet · {{ tc.sales_start.strftime('%d.%m.%Y') }} – {{ tc.sales_end.strftime('%d.%m.%Y %H:%M') }}</p>
+          {% if event.status == 'published' and tc.on_sale and tc.remaining > 0 %}
+          <div class="qty">
+            <button type="button" data-step="-1" aria-label="{{ tc.name }} azalt">−</button>
+            <input form="cart" type="number" aria-label="{{ tc.name }} adet" data-name="{{ tc.name }}" data-price="{{ tc.price }}" name="qty_{{ tc.ticket_category_id }}" min="0" max="{{ [10,tc.remaining]|min }}" value="0">
+            <button type="button" data-step="1" aria-label="{{ tc.name }} artır">+</button>
+          </div>
+          {% else %}<span class="badge">{{ 'Tükendi' if tc.remaining <= 0 else 'Satışa kapalı' }}</span>{% endif %}
+        </div>
+        <strong class="price">{{ tc.price }} ₺</strong>
+      </section>
+      {% else %}<p>Henüz bilet türü eklenmedi.</p>{% endfor %}
+    </div>
+  </div>
+  <aside class="panel order-summary">
+    <h2>Sipariş özeti</h2>
+    <strong>{{ event.title }}</strong><p>{{ event.start_datetime.strftime('%d.%m.%Y · %H:%M') }}</p>
+    <form id="cart" method="post" action="{{ url_for('orders.buy_action',event_id=event.event_id) }}">
+      <div id="lines"></div>
+      <h3>Genel toplam <output id="total">0 ₺</output></h3>
+      <p id="limit" role="status">Sipariş başına en fazla 10 bilet.</p>
+      {% if event.status == 'published' and ticket_categories %}
+        {% if current_user %}<button class="btn btn-primary wide">Rezervasyon oluştur</button><p>Ödemeyi sonraki adımda tamamlayabilirsin.</p>
+        {% else %}<a class="btn btn-primary wide" href="{{ url_for('organizers.login_page',origin='event',item=event.event_id) }}">Bilet almak için giriş yap</a>
+          <p class="auth-switch">Hesabın yok mu? <a href="{{ url_for('users.register_page',origin='event',item=event.event_id) }}">Üye ol</a></p>
+          <p class="muted">Giriş yaptıktan sonra bilet adedini yeniden seç.</p>{% endif %}
+      {% endif %}
+    </form>
+  </aside>
+</div>
+<div class="card">
       {% if can_manage %}
         <div class="actions">
           {% if event.status in ('draft', 'published') %}
-            <a href="{{ url_for('events.edit_page', event_id=event.event_id) }}" class="btn btn-secondary">Edit</a>
+            <a href="{{ url_for('events.edit_page', event_id=event.event_id) }}" class="btn btn-secondary"><img class="icon" src="{{ url_for('static', filename='img/edit.svg') }}" alt="">Düzenle</a>
           {% endif %}
           {% if event.status == 'draft' %}
             <form method="post" action="{{ url_for('events.publish_action', event_id=event.event_id) }}" style="margin: 0;">
-              <button type="submit">Publish</button>
+              <button type="submit">Yayınla</button>
             </form>
           {% endif %}
           {% if event.status in ('draft', 'published') %}
             <form method="post" action="{{ url_for('events.cancel_action', event_id=event.event_id) }}" style="margin: 0;">
-              <button type="submit" class="btn-secondary">Cancel Event</button>
+              <button type="submit" class="btn-secondary">Etkinliği iptal et</button>
             </form>
           {% endif %}
           <form method="post" action="{{ url_for('events.delete_action', event_id=event.event_id) }}" style="margin: 0;">
-            <button type="submit" class="btn-danger">Delete</button>
+            <button type="submit" class="btn-danger"><img class="icon" src="{{ url_for('static', filename='img/delete.svg') }}" alt="">Sil</button>
           </form>
         </div>
       {% endif %}
-    </div>
-
-    {% if event.description %}
-      <p style="margin-top: 1rem;">{{ event.description }}</p>
-    {% endif %}
-
-    {% include "favorites/_button.html" %}
-
-    <table>
-      <tbody>
-        <tr>
-          <th>Organizer</th>
-          <td>
-            <a href="{{ url_for('organizers.detail_page', organizer_id=event.organizer_id) }}">
-              {{ event.organizer_name }}
-            </a>
-          </td>
-        </tr>
-        <tr>
-          <th>Venue</th>
-          <td>{{ event.venue_name }} ({{ event.venue_district }}, {{ event.venue_city }})</td>
-        </tr>
-        <tr>
-          <th>Start</th>
-          <td>{{ event.start_datetime.strftime('%Y-%m-%d %H:%M %Z') }}</td>
-        </tr>
-        <tr>
-          <th>End</th>
-          <td>{{ event.end_datetime.strftime('%Y-%m-%d %H:%M %Z') }}</td>
-        </tr>
-        <tr>
-          <th>Created</th>
-          <td class="muted">{{ event.created_at.strftime('%Y-%m-%d %H:%M %Z') }}</td>
-        </tr>
-      </tbody>
-    </table>
-
-    <h2>Tickets</h2>
-    {% if ticket_categories %}
-      {% set can_buy = event.status == 'published' %}
-      <form method="post" action="{{ url_for('orders.buy_action', event_id=event.event_id) }}">
-        <table>
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th>Price</th>
-              <th>Remaining</th>
-              <th>Sales Period</th>
-              {% if can_buy %}<th>Quantity</th>{% endif %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for tc in ticket_categories %}
-              <tr>
-                <td><strong>{{ tc.name }}</strong></td>
-                <td>{{ tc.price }} TL</td>
-                <td>{{ tc.remaining }} / {{ tc.quota }}</td>
-                <td class="muted">{{ tc.sales_start.strftime('%Y-%m-%d') }} &ndash; {{ tc.sales_end.strftime('%Y-%m-%d %H:%M') }}</td>
-                {% if can_buy %}
-                  <td>
-                    {% if tc.on_sale and tc.remaining > 0 %}
-                      <input type="number" name="qty_{{ tc.ticket_category_id }}" value="0" min="0" max="{{ [tc.remaining, 10] | min }}" style="width: 5rem;" />
-                    {% elif tc.remaining <= 0 %}
-                      <span class="badge badge-cancelled">sold out</span>
-                    {% else %}
-                      <span class="muted">not on sale</span>
-                    {% endif %}
-                  </td>
-                {% endif %}
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        {% if can_buy %}
-          {% if current_user %}
-            <p><button type="submit">Buy Tickets</button> <span class="muted">At most 10 tickets per order.</span></p>
-          {% else %}
-            <p class="muted"><a href="{{ url_for('organizers.login_page') }}">Sign in</a> to buy tickets.</p>
-          {% endif %}
-        {% endif %}
-      </form>
-    {% else %}
-      <p class="muted">No ticket categories yet.</p>
-    {% endif %}
 
     <p style="margin-top: 1rem;">
-      <a href="{{ url_for('tickets.event_tickets_page', event_id=event.event_id) }}" class="btn">Tickets</a>
+      <a href="{{ url_for('tickets.event_tickets_page', event_id=event.event_id) }}" class="btn">Biletler</a>
     </p>
 
     <p style="margin-top: 1rem;">
-      <a href="{{ url_for('events.list_page') }}">&larr; Back to Events</a>
+      <a href="{{ url_for('events.list_page') }}">&larr; Etkinliklere dön</a>
       {% if can_manage %}
-        · <a href="{{ url_for('events.manage_page') }}">Manage Events</a>
+        · <a href="{{ url_for('events.manage_page') }}">Etkinlik yönetimi</a>
       {% endif %}
     </p>
   </div>
 
   {% if event.status == 'published' %}
     <div class="card">
-      <h2 style="margin-top: 0;">People Who Bought Tickets for This Event Also Bought</h2>
+      <h2 style="margin-top: 0;">Bu etkinliği seçenlerin diğer tercihleri</h2>
       <p class="muted" style="margin-top: 0;">
-        Q-02: upcoming published events with available tickets that share paid ticket buyers with this event.
+        Ortak bilet alımlarına göre öneriler.
       </p>
 
       {% if related_events %}
         <table>
           <thead>
             <tr>
-              <th>Event</th>
-              <th>Category</th>
-              <th>Starts</th>
-              <th>From</th>
-              <th>Co-Buyers</th>
+              <th>Etkinlik</th>
+              <th>Kategori</th>
+              <th>Başlangıç</th>
+              <th>En düşük fiyat</th>
+              <th>Ortak alıcılar</th>
             </tr>
           </thead>
           <tbody>
@@ -162,7 +121,7 @@
                 <td>{{ "%.2f TL"|format(rel.min_price) if rel.min_price is not none else "—" }}</td>
                 <td>
                   <span class="badge badge-used">
-                    {{ rel.shared_buyers }} shared buyer{{ "" if rel.shared_buyers == 1 else "s" }}
+                    {{ rel.shared_buyers }} ortak alıcı
                   </span>
                 </td>
               </tr>
@@ -170,7 +129,7 @@
           </tbody>
         </table>
       {% else %}
-        <p class="muted" style="margin-bottom: 0;">No co-purchase recommendations for this event yet.</p>
+        <p class="muted" style="margin-bottom: 0;">Henüz öneri yok.</p>
       {% endif %}
     </div>
   {% endif %}

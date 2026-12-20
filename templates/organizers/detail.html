@@ -1,27 +1,30 @@
 {% extends "base.html" %}
-{% block title %}{{ profile.display_name }} | Brotatos{% endblock %}
+{% block title %}{{ profile.display_name }} · yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
+<p class="breadcrumb">Organizatörler</p>
+  <div class="card workspace-card">
     <div class="actions" style="justify-content: space-between;">
       <div>
         <h1 style="margin: 0 0 0.25rem 0;">{{ profile.display_name }}</h1>
-        <span class="badge badge-{{ profile.status }}">{{ profile.status }}</span>
+        <span class="badge badge-{{ profile.status }}">{{ status_labels.get(profile.status, profile.status) }}</span>
         <span class="muted" style="margin-left: 0.5rem;">
-          <strong>{{ follower_count }}</strong> follower{{ "" if follower_count == 1 else "s" }}
+          <strong>{{ follower_count }}</strong> takipçi
         </span>
       </div>
 
       {% if current_user and current_user.user_id != profile.organizer_id and profile.status == 'verified' %}
         {% if following %}
           <form method="post" action="{{ url_for('organizers.unfollow_action', organizer_id=profile.organizer_id) }}">
-            <button type="submit" class="btn-secondary">Unfollow</button>
+            <button type="submit" class="btn-secondary">Takibi bırak</button>
           </form>
         {% else %}
           <form method="post" action="{{ url_for('organizers.follow_action', organizer_id=profile.organizer_id) }}">
-            <button type="submit">Follow</button>
+            <button type="submit">Takip et</button>
           </form>
         {% endif %}
+      {% elif not current_user and profile.status == 'verified' %}
+        <a class="btn btn-dark" href="{{ url_for('organizers.login_page',origin='organizer',item=profile.organizer_id) }}">Takip etmek için giriş yap</a>
       {% endif %}
     </div>
 
@@ -30,29 +33,27 @@
     {% endif %}
 
     <p class="muted">
-      {% if profile.contact_email %}Contact: {{ profile.contact_email }}{% endif %}
+      {% if profile.contact_email %}İletişim · {{ profile.contact_email }}{% endif %}
       {% if profile.contact_email and profile.website %} · {% endif %}
-      {% if profile.website %}Website: <a href="{{ profile.website }}" target="_blank" rel="noopener">{{ profile.website }}</a>{% endif %}
+      {% if profile.website and profile.website.startswith(("https://","http://")) %}Web sitesi · <a href="{{ profile.website }}" target="_blank" rel="noopener">{{ profile.website }}</a>{% endif %}
     </p>
 
     {% if profile.verified_at %}
       <p class="muted">
-        Verified on {{ profile.verified_at.strftime('%Y-%m-%d %H:%M UTC') }}
+        Onay tarihi · {{ profile.verified_at.strftime('%Y-%m-%d %H:%M UTC') }}
         {% if profile.verified_by_name %}by {{ profile.verified_by_name }}{% endif %}
       </p>
     {% endif %}
 
-    <h2 style="margin-top: 1.25rem;">Organizer Statistics</h2>
-    <p class="muted" style="margin-top: 0;">
-      Q-05 (FR-03, FR-07): follower count, upcoming and past event counts, and total paid tickets sold.
-    </p>
+    <h2 style="margin-top: 1.25rem;">Organizatör istatistikleri</h2>
+
     <table>
       <thead>
         <tr>
-          <th>Followers</th>
-          <th>Upcoming Events</th>
-          <th>Past Events</th>
-          <th>Paid Tickets Sold</th>
+          <th>Takipçi</th>
+          <th>Yaklaşan etkinlikler</th>
+          <th>Geçmiş etkinlikler</th>
+          <th>Satılan bilet</th>
         </tr>
       </thead>
       <tbody>
@@ -65,19 +66,19 @@
       </tbody>
     </table>
 
-    <p style="margin-top: 1rem;"><a href="{{ url_for('organizers.list_page') }}">&larr; Back to Organizers</a></p>
+    <p style="margin-top: 1rem;"><a href="{{ url_for('organizers.list_page') }}">← Organizatörlere dön</a></p>
   </div>
 
-  <div class="card">
-    <h2 style="margin-top: 0;">Upcoming Events ({{ upcoming_events|length }})</h2>
+  <div class="card workspace-card">
+    <h2 style="margin-top: 0;">Yaklaşan etkinlikler ({{ upcoming_events|length }})</h2>
     {% if upcoming_events %}
       <table>
         <thead>
           <tr>
-            <th>Event</th>
-            <th>Category</th>
-            <th>Starts</th>
-            <th>From</th>
+            <th>Etkinlik</th>
+            <th>Kategori</th>
+            <th>Başlangıç</th>
+            <th>En düşük fiyat</th>
           </tr>
         </thead>
         <tbody>
@@ -101,20 +102,20 @@
         </tbody>
       </table>
     {% else %}
-      <p class="muted" style="margin-bottom: 0;">No upcoming published events right now.</p>
+      <p class="muted" style="margin-bottom: 0;">Yaklaşan etkinlik yok.</p>
     {% endif %}
   </div>
 
-  <div class="card">
-    <h2 style="margin-top: 0;">Past Events ({{ past_events|length }})</h2>
+  <div class="card workspace-card">
+    <h2 style="margin-top: 0;">Geçmiş etkinlikler ({{ past_events|length }})</h2>
     {% if past_events %}
       <table>
         <thead>
           <tr>
-            <th>Event</th>
-            <th>Category</th>
-            <th>Date</th>
-            <th>Status</th>
+            <th>Etkinlik</th>
+            <th>Kategori</th>
+            <th>Tarih</th>
+            <th>Durum</th>
           </tr>
         </thead>
         <tbody>
@@ -132,13 +133,13 @@
               </td>
               <td>{{ ev.category_name }}</td>
               <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
-              <td><span class="badge badge-{{ ev.status }}">{{ ev.status }}</span></td>
+              <td><span class="badge badge-{{ ev.status }}">{{ status_labels.get(ev.status, ev.status) }}</span></td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
     {% else %}
-      <p class="muted" style="margin-bottom: 0;">No past events yet.</p>
+      <p class="muted" style="margin-bottom: 0;">Geçmiş etkinlik yok.</p>
     {% endif %}
   </div>
 {% endblock %}

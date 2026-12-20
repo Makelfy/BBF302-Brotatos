@@ -1,69 +1,92 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>{% block title %}Brotatos{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='sandbox.css') }}" />
-  </head>
-  <body>
-    <header>
-      <nav>
-        <a href="{{ url_for('home') }}"><strong>Brotatos</strong></a>
-        <a href="{{ url_for('events.list_page') }}">Events</a>
-        <a href="{{ url_for('organizers.list_page') }}">Organizers</a>
-        <a href="{{ url_for('organizers.top_page') }}">Top Organizers</a>
-        <a href="{{ url_for('orders.available_page') }}">Tickets Available</a>
-        {% if current_user %}
-          <a href="{{ url_for('events.feed_page') }}">My Feed</a>
-          <a href="{{ url_for('users.profile_page') }}">My Profile</a>
-          <a href="{{ url_for('orders.list_page') }}">My Orders</a>
-          <a href="{{ url_for('organizers.following_page') }}">Following</a>
-          <a href="{{ url_for('favorites.list_page') }}">My Favorites</a>
-          <a href="{{ url_for('organizers.my_profile_page') }}">My Organizer Profile</a>
-          {% if current_user.role in ('organizer', 'admin') %}
-            <a href="{{ url_for('events.manage_page') }}">Manage Events</a>
-            <a href="{{ url_for('venues.list_page') }}">Venues</a>
-            <a href="{{ url_for('tickets.sales_page') }}">Sales</a>
-          {% endif %}
-          {% if current_user.role == 'admin' %}
-            <a href="{{ url_for('organizers.admin_queue_page') }}">Admin Verification</a>
-            <a href="{{ url_for('categories.admin_page') }}">Categories</a>
-            <a href="{{ url_for('admin_users.list_page') }}">Users</a>
-          {% endif %}
-        {% else %}
-          <a href="{{ url_for('organizers.login_page') }}">Login</a>
-          <a href="{{ url_for('users.register_page') }}">Register</a>
-        {% endif %}
-      </nav>
-
-      <div class="actions">
-        <form class="user-switcher" method="post" action="{{ url_for('organizers.switch_user') }}">
-          <label for="dev-user-select" style="margin: 0; font-weight: 400;">Act as:</label>
-          <select id="dev-user-select" name="user_id" onchange="this.form.submit()">
-            <option value="">Visitor (not signed in)</option>
-            {% for u in switchable_users %}
-              <option value="{{ u.user_id }}" {% if current_user and current_user.user_id == u.user_id %}selected{% endif %}>
-                {{ u.full_name }} [{{ u.role }}] — {{ u.email }}
-              </option>
-            {% endfor %}
-          </select>
-        </form>
-        {% if current_user %}
-          <form method="post" action="{{ url_for('organizers.logout_action') }}" style="margin: 0;">
-            <button type="submit" class="btn-secondary">Logout</button>
-          </form>
-        {% endif %}
-      </div>
-    </header>
-
-    <main>
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% for category, message in messages %}
-          <div class="flash flash-{{ category }}">{{ message }}</div>
-        {% endfor %}
-      {% endwith %}
-
-      {% block content %}{% endblock %}
-    </main>
-  </body>
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}yerel.{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='yerel.css') }}">
+  <script defer src="{{ url_for('static', filename='yerel.js') }}"></script>
+</head>
+<body{% if current_user and request.endpoint in ('organizers.list_page','users.profile_page') %} data-resume data-event="{{ url_for('events.detail_page',event_id=0) }}" data-organizer="{{ url_for('organizers.detail_page',organizer_id=0) }}"{% endif %}>
+{% set auth_target = {} %}
+{% if not current_user %}
+  {% if request.endpoint in ('organizers.login_page','users.register_page') and request.args.get('origin') in ['event','organizer'] and request.args.get('item')|int > 0 %}
+    {% set auth_target = dict(origin=request.args.origin,item=request.args.get('item')|int) %}
+  {% elif request.endpoint == 'events.detail_page' and event %}
+    {% set auth_target = dict(origin='event',item=event.event_id) %}
+  {% elif request.endpoint == 'organizers.detail_page' and profile %}
+    {% set auth_target = dict(origin='organizer',item=profile.organizer_id) %}
+  {% endif %}
+{% endif %}
+{% set status_labels = {
+  'user':'Katılımcı','admin':'Yönetici','organizer':'Organizatör',
+  'pending':'Beklemede','draft':'Taslak','published':'Yayında','completed':'Tamamlandı',
+  'cancelled':'İptal','paid':'Ödendi','refunded':'İade edildi','valid':'Geçerli',
+  'used':'Kullanıldı','suspended':'Askıda','verified':'Onaylı'
+} %}
+{% macro nav(endpoint, label) %}
+  <a class="btn{% if request.endpoint == endpoint %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endmacro %}
+<header class="site-header container">
+  <div class="topbar">
+    <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static',filename='img/logo.svg') }}" alt="">yerel.</a>
+    <nav class="main-nav" aria-label="Keşfet">
+      {{ nav('events.list_page','Etkinlikler') }}
+      {{ nav('organizers.list_page','Organizatörler') }}
+      {{ nav('organizers.top_page','Popüler') }}
+      {{ nav('orders.available_page','Bilet bul') }}
+      {% if current_user %}{{ nav('orders.list_page','Biletlerim') }}{% endif %}
+    </nav>
+    <div class="role-area">
+    {% if current_user %}
+      <details class="account">
+        <summary class="btn btn-dark">{{ current_user.full_name }} ▾</summary>
+        <nav class="panel" aria-label="Hesabım">
+          {{ nav('users.profile_page','Profilim') }}
+          {{ nav('events.feed_page','Bana özel') }}
+          {{ nav('favorites.list_page','Favorilerim') }}
+          {{ nav('organizers.following_page','Takip ettiklerim') }}
+          {{ nav('organizers.my_profile_page','Organizatör profilim') }}
+          <form method="post" action="{{ url_for('organizers.logout_action') }}"><button class="btn wide">Çıkış yap</button></form>
+        </nav>
+      </details>
+    {% else %}
+      <a class="btn" href="{{ url_for('organizers.login_page',**auth_target) }}">Giriş yap</a>
+      <a class="btn btn-dark" href="{{ url_for('users.register_page',**auth_target) }}">Üye ol</a>
+    {% endif %}
+    </div>
+  </div>
+  {% if current_user and current_user.role in ('admin','organizer') %}
+  <nav class="admin-nav" aria-label="Yönetim">
+    {{ nav('venues.list_page','Mekânlar') }}
+    {% if current_user.role == 'admin' %}
+      {{ nav('categories.admin_page','Kategoriler') }}
+      {{ nav('admin_users.list_page','Kullanıcılar') }}
+      {{ nav('organizers.admin_queue_page','Başvurular') }}
+    {% endif %}
+    {{ nav('events.manage_page','Etkinlik yönetimi') }}{{ nav('tickets.sales_page','Satışlar') }}
+  </nav>
+  {% endif %}
+</header>
+<main class="page container" data-section="{{ request.blueprint or 'home' }}">
+  {% for category,message in get_flashed_messages(with_categories=true) %}
+    <div class="flash flash-{{ category }}" role="alert">{{ message }}</div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="container footer">
+  <a href="{{ url_for('home') }}">yerel. · Brotatos</a>
+  {% if config.get('SHOW_DEMO_SWITCHER') and switchable_users %}
+  <details><summary>Demo görünümü</summary>
+    <form method="post" action="{{ url_for('organizers.switch_user') }}">
+      <select name="user_id" aria-label="Demo hesabı">
+        <option value="">Ziyaretçi</option>
+        {% for u in switchable_users %}<option value="{{ u.user_id }}" {% if current_user and current_user.user_id == u.user_id %}selected{% endif %}>{{ u.full_name }} · {{ u.role }}</option>{% endfor %}
+      </select><button>Değiştir</button>
+    </form>
+  </details>
+  {% endif %}
+</footer>
+</body>
 </html>
