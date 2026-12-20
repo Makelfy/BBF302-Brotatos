@@ -74,8 +74,8 @@ def _back(filters: dict):
     return redirect(url_for("admin_users.list_page", **args))
 
 
-def _finish(code: str):
-    category, message = MESSAGES.get(code, ("error", "Unexpected result."))
+def _finish(code: str, messages: dict | None = None):
+    category, message = (messages or {}).get(code) or MESSAGES.get(code, ("error", "Unexpected result."))
     flash(message, category)
     return _back(_filters(request.form))
 
@@ -125,4 +125,6 @@ def deactivate_action(user_id: int):
 @admin_users_bp.post("/admin/users/<int:user_id>/delete")
 @roles_required("admin")
 def delete_action(user_id: int):
-    return _finish(delete_user(user_id, current_user()["user_id"]))
+    return _finish(delete_user(user_id, current_user()["user_id"]), {
+        "unchanged": ("info", "The user has orders or events and is already deactivated; nothing changed."),
+    })

@@ -1,7 +1,8 @@
 """Admin user management (FR-15). Responsible member: Mehmet Furkan Unutan.
 
-Uses the users table (Bahadır Karadağ) and reuses crud.users.delete_or_deactivate_user
-for deletion, so the delete-or-deactivate rule lives in one place.
+Uses the users table (Bahadır Karadağ) and reuses its delete-or-deactivate rule
+(crud.users.delete_or_deactivate_in) inside this module's locked transaction,
+so the rule lives in one place.
 
   R  List / search users with order counts  (Admin)
   U  Change a user's role                   (Admin)
@@ -13,6 +14,10 @@ show a message: 'ok', 'unchanged', 'not_found', 'invalid_role', 'self',
 'last_admin', 'not_verified', 'forbidden'; delete_user also returns 'deleted',
 'deactivated' or 'admin_target'.
 
+The 'last_admin' checks are defence in depth: with the 'forbidden' check an
+acting admin is always one of the locked active admins, so two distinct active
+admins exist whenever an admin targets another one.
+
 An admin cannot change, deactivate or delete their own account, and the last
 active admin cannot be demoted or deactivated. Both checks run in the same
 transaction as the update, after locking every active admin row, so two admins
@@ -20,7 +25,7 @@ acting at the same time cannot leave the system without an admin.
 """
 from psycopg.rows import dict_row
 
-from crud.users import delete_or_deactivate_user
+from crud.users import delete_or_deactivate_in
 from db import get_connection
 
 ROLES = ("user", "organizer", "admin")
@@ -160,16 +165,24 @@ def set_active(target_id: int, active: bool, acting_admin_id: int) -> str:
 # ---------------------------------------------------------------- D ----------
 
 def delete_user(target_id: int, acting_admin_id: int) -> str:
-    """Delete an account, or deactivate it when it has orders or events
-    (crud.users.delete_or_deactivate_user). Admin accounts are never deleted here:
-    change their role first, which goes through the last-admin check."""
+    """Delete an account, or deactivate it when it has orders or events.
+    Admin accounts are never deleted here: change their role first, which goes
+    through the last-admin check. The acting admin is checked, the target row is
+    locked and the delete/deactivate runs in one transaction, so a concurrent
+    demotion of the acting admin or promotion of the target is respected."""
     if target_id == acting_admin_id:
         return "self"
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute("SELECT role FROM users WHERE user_id = %(id)s", {"id": target_id})
-        row = cur.fetchone()
-    if row is None:
-        return "not_found"
-    if row[0] == "admin":
-        return "admin_target"
-    return delete_or_deactivate_user(target_id) or "not_found"
+        admins = _lock_active_admins(cur)
+        if acting_admin_id not in admins:
+            return "forbidden"
+        target = _lock_target(cur, target_id)
+        if target is None:
+            return "not_found"
+        role, is_active = target
+        if role == "admin":
+            return "admin_target"
+        result = delete_or_deactivate_in(cur, target_id)
+        if result == "deactivated" and not is_active:
+            return "unchanged"
+        return result or "not_found"

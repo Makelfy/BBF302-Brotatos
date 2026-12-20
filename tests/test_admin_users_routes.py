@@ -139,5 +139,8 @@ def test_delete_vs_deactivate_message(client, make_user):
     try:
         client.post(f"/admin/users/{buyer}/delete")
         assert any("deactivated" in msg for _, msg in flashes(client))
+        login(client, admin["user_id"])
+        client.post(f"/admin/users/{buyer}/delete")
+        assert any("already deactivated" in msg for _, msg in flashes(client))
     finally:
         run_sql("UPDATE users SET is_active = TRUE WHERE user_id = %(id)s", {"id": buyer})

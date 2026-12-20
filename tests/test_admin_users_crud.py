@@ -71,7 +71,7 @@ def test_last_admin_rules(only_admins, make_user):
     assert au.set_active(last["user_id"], False, last["user_id"]) == "self"
     assert au.change_role(last["user_id"], "user", former["user_id"]) == "forbidden"
     assert au.set_active(last["user_id"], False, former["user_id"]) == "forbidden"
-    assert au.delete_user(last["user_id"], former["user_id"]) == "admin_target"
+    assert au.delete_user(last["user_id"], former["user_id"]) == "forbidden"
     assert _active_admin_count() == 1
 
 
@@ -111,11 +111,72 @@ def test_set_active_and_delete(make_user):
     assert au.delete_user(user["user_id"], admin["user_id"]) == "deleted"
     assert run_sql("SELECT 1 FROM users WHERE user_id = %(id)s", {"id": user["user_id"]}) == []
     assert au.delete_user(admin["user_id"], admin["user_id"]) == "self"
+    other_admin = make_user(role="admin")
+    assert au.delete_user(other_admin["user_id"], admin["user_id"]) == "admin_target"
 
     buyer = run_sql("""SELECT u.user_id FROM users u WHERE u.role = 'user' AND u.is_active
                        AND EXISTS (SELECT 1 FROM ticket_order o WHERE o.user_id = u.user_id) LIMIT 1""")[0][0]
     try:
         assert au.delete_user(buyer, admin["user_id"]) == "deactivated"
         assert run_sql("SELECT is_active FROM users WHERE user_id = %(id)s", {"id": buyer})[0][0] is False
+    finally:
+        run_sql("UPDATE users SET is_active = TRUE WHERE user_id = %(id)s", {"id": buyer})
+
+
+# ---- delete_user runs its checks and the delete in one locked transaction ----
+
+import time  # noqa: E402
+
+from db import get_connection  # noqa: E402
+
+
+def _run_in_thread(func, *args):
+    out: dict = {}
+    thread = threading.Thread(target=lambda: out.setdefault("result", func(*args)))
+    thread.start()
+    return thread, out
+
+
+def test_delete_forbidden_for_inactive_actor(make_user):
+    former = make_user(role="admin", active=False)
+    target = make_user()
+    assert au.delete_user(target["user_id"], former["user_id"]) == "forbidden"
+    assert run_sql("SELECT 1 FROM users WHERE user_id = %(id)s", {"id": target["user_id"]}) == [(1,)]
+
+
+def test_delete_waits_for_concurrent_demotion(make_user):
+    actor = make_user(role="admin")
+    target = make_user()
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT user_id FROM users WHERE role = 'admin' AND is_active ORDER BY user_id FOR UPDATE")
+        cur.execute("UPDATE users SET role = 'user' WHERE user_id = %(id)s", {"id": actor["user_id"]})
+        thread, out = _run_in_thread(au.delete_user, target["user_id"], actor["user_id"])
+        time.sleep(0.5)
+        assert thread.is_alive(), "delete_user must wait for the admin locks"
+    thread.join(10)
+    assert out["result"] == "forbidden"
+    assert run_sql("SELECT 1 FROM users WHERE user_id = %(id)s", {"id": target["user_id"]}) == [(1,)]
+
+
+def test_delete_sees_concurrent_promotion(make_user):
+    actor = make_user(role="admin")
+    target = make_user()
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("UPDATE users SET role = 'admin' WHERE user_id = %(id)s", {"id": target["user_id"]})
+        thread, out = _run_in_thread(au.delete_user, target["user_id"], actor["user_id"])
+        time.sleep(0.5)
+        assert thread.is_alive(), "delete_user must lock the target row"
+    thread.join(10)
+    assert out["result"] == "admin_target"
+    assert run_sql("SELECT 1 FROM users WHERE user_id = %(id)s", {"id": target["user_id"]}) == [(1,)]
+
+
+def test_delete_already_inactive_buyer_is_unchanged(make_user):
+    admin = make_user(role="admin")
+    buyer = run_sql("""SELECT u.user_id FROM users u WHERE u.role = 'user' AND u.is_active
+                       AND EXISTS (SELECT 1 FROM ticket_order o WHERE o.user_id = u.user_id) LIMIT 1""")[0][0]
+    run_sql("UPDATE users SET is_active = FALSE WHERE user_id = %(id)s", {"id": buyer})
+    try:
+        assert au.delete_user(buyer, admin["user_id"]) == "unchanged"
     finally:
         run_sql("UPDATE users SET is_active = TRUE WHERE user_id = %(id)s", {"id": buyer})
