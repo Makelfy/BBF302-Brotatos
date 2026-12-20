@@ -42,6 +42,103 @@
       </p>
     {% endif %}
 
-    <p><a href="{{ url_for('organizers.list_page') }}">&larr; Back to Organizers</a></p>
+    <h2 style="margin-top: 1.25rem;">Organizer Statistics</h2>
+    <p class="muted" style="margin-top: 0;">
+      Q-05 (FR-03, FR-07): follower count, upcoming and past event counts, and total paid tickets sold.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Followers</th>
+          <th>Upcoming Events</th>
+          <th>Past Events</th>
+          <th>Paid Tickets Sold</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>{{ profile.follower_count }}</strong></td>
+          <td><strong>{{ profile.upcoming_event_count }}</strong></td>
+          <td><strong>{{ profile.past_event_count }}</strong></td>
+          <td><strong>{{ profile.total_tickets_sold }}</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top: 1rem;"><a href="{{ url_for('organizers.list_page') }}">&larr; Back to Organizers</a></p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top: 0;">Upcoming Events ({{ upcoming_events|length }})</h2>
+    {% if upcoming_events %}
+      <table>
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Category</th>
+            <th>Starts</th>
+            <th>From</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in upcoming_events %}
+            <tr>
+              <td>
+                {% if ev.status == 'published' or (current_user and (current_user.role == 'admin' or current_user.user_id == profile.organizer_id)) %}
+                  <a href="{{ url_for('events.detail_page', event_id=ev.event_id) }}">
+                    <strong>{{ ev.title }}</strong>
+                  </a>
+                {% else %}
+                  <strong>{{ ev.title }}</strong>
+                {% endif %}
+                <div class="muted">{{ ev.venue_name }} ({{ ev.venue_district }}, {{ ev.venue_city }})</div>
+              </td>
+              <td>{{ ev.category_name }}</td>
+              <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>{{ "%.2f TL"|format(ev.min_price) if ev.min_price is not none else "—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-bottom: 0;">No upcoming published events right now.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top: 0;">Past Events ({{ past_events|length }})</h2>
+    {% if past_events %}
+      <table>
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Category</th>
+            <th>Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in past_events %}
+            <tr>
+              <td>
+                {% if ev.status == 'published' or (current_user and (current_user.role == 'admin' or current_user.user_id == profile.organizer_id)) %}
+                  <a href="{{ url_for('events.detail_page', event_id=ev.event_id) }}">
+                    <strong>{{ ev.title }}</strong>
+                  </a>
+                {% else %}
+                  <strong>{{ ev.title }}</strong>
+                {% endif %}
+                <div class="muted">{{ ev.venue_name }} ({{ ev.venue_district }}, {{ ev.venue_city }})</div>
+              </td>
+              <td>{{ ev.category_name }}</td>
+              <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td><span class="badge badge-{{ ev.status }}">{{ ev.status }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-bottom: 0;">No past events yet.</p>
+    {% endif %}
   </div>
 {% endblock %}
