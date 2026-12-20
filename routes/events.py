@@ -16,6 +16,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from psycopg.rows import dict_row
 
 from crud.event import (
+    EventUpdateError,
     cancel_event,
     complete_ended_events,
     create_event,
@@ -321,6 +322,8 @@ def edit_page(event_id: int):
                 flash("Event updated.", "success")
                 return redirect(url_for("events.detail_page", event_id=event_id))
             flash("Event could not be updated (must be draft or published).", "error")
+        except EventUpdateError as exc:
+            flash(str(exc), "error")
         except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation) as exc:
             flash(f"Invalid event data: {exc.diag.constraint_name or exc}", "error")
 
