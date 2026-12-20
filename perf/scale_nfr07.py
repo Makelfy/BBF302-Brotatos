@@ -12,13 +12,14 @@ generate_series instead. Every row satisfies the same CHECK, UNIQUE and FK
 constraints as the real data.
 
 Usage (never on the shared Neon database; the script refuses to run unless the
-database name contains "perf"):
+database is on this machine and its name contains "perf"):
     createdb brotatos_perf
     DATABASE_URL=postgresql://.../brotatos_perf python -c "import db; db.init_db(strict=True)"
     DATABASE_URL=postgresql://.../brotatos_perf python -m seed category
     DATABASE_URL=postgresql://.../brotatos_perf python -m perf.scale_nfr07
 """
 from db import get_connection
+from perf._guard import require_local_perf_db
 
 TARGETS = {
     "users": 10_000,
@@ -153,11 +154,8 @@ STEPS = [
 
 
 def main() -> None:
+    require_local_perf_db()
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute("SELECT current_database()")
-        name = cur.fetchone()[0]
-        if "perf" not in name:
-            raise SystemExit(f"Refusing to run on database '{name}': its name must contain 'perf'.")
         cur.execute("SELECT count(*) FROM category")
         if cur.fetchone()[0] == 0:
             raise SystemExit("No categories: run `python -m seed category` first.")

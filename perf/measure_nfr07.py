@@ -12,7 +12,8 @@ Every query runs once to warm the cache and then RUNS times; the median
 NFR-07 indexes (dropped) and with them (recreated), and the results are
 written to perf/NFR07_RESULTS.md.
 
-Usage (after perf.scale_nfr07, on the same perf database):
+Usage (after perf.scale_nfr07, on the same local perf database; the script refuses
+any other database):
     DATABASE_URL=postgresql://.../brotatos_perf python -m perf.measure_nfr07
 """
 from __future__ import annotations
@@ -27,6 +28,7 @@ import crud.favorite
 import crud.ticket_category
 import crud.ticket_order
 from db import get_connection
+from perf._guard import require_local_perf_db
 
 RUNS = 5
 LIMIT_MS = 300
@@ -124,6 +126,16 @@ def measure_all() -> list[float]:
     return times
 
 
+def measure_without_indexes() -> list[float]:
+    """Drop the NFR-07 indexes, measure, and always recreate them, even if the
+    measurement fails, so the database is never left without its indexes."""
+    try:
+        set_indexes(False)
+        return measure_all()
+    finally:
+        set_indexes(True)
+
+
 def set_indexes(present: bool) -> None:
     with get_connection() as conn, conn.cursor() as cur:
         for name, create in NFR07_INDEXES.items():
@@ -144,15 +156,12 @@ def table_counts() -> dict[str, int]:
 
 
 def main() -> None:
+    require_local_perf_db()
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute("SELECT current_database(), version()")
         db_name, version = cur.fetchone()
-    if "perf" not in db_name:
-        raise SystemExit(f"Refusing to run on database '{db_name}': its name must contain 'perf'.")
 
-    set_indexes(False)
-    without = measure_all()
-    set_indexes(True)
+    without = measure_without_indexes()
     with_idx = measure_all()
     plan_org = explain(crud.ticket_category, crud.ticket_category.sales_dashboard, busiest_organizer())
 
@@ -171,6 +180,10 @@ def main() -> None:
         "",
         f"Median `Execution Time` of {RUNS} EXPLAIN ANALYZE runs after one warm-up run. "
         f"Target: under {LIMIT_MS} ms.",
+        "",
+        "Event search: the full FR-01 search (keyword, category, date range, price range) is not in",
+        "the code yet, so the event search measured here is Q-08 (`list_events_with_tickets_left`),",
+        "the app's current search/filter page.",
         "",
         "| Group | Query | Without NFR-07 indexes (ms) | With NFR-07 indexes (ms) | Under 300 ms |",
         "|---|---|---:|---:|:---:|",

@@ -17,7 +17,9 @@ python -m perf.scale_nfr07     # 10x volume with generate_series (about 2 s)
 python -m perf.measure_nfr07   # writes perf/NFR07_RESULTS.md (about 30 s)
 ```
 
-Both scripts refuse to run unless the database name contains `perf`.
+Both scripts refuse to run, before connecting, unless `DATABASE_URL` points at a database on
+this machine (localhost) whose name contains `perf`. `measure_nfr07` drops the NFR-07 indexes
+for the "without" round and always recreates them, even if a measurement fails.
 
 ## What is measured
 
@@ -39,8 +41,8 @@ leading column is `event_id`, which serves every lookup and join on `event_id`.
 ## Findings (20 December 2026, PostgreSQL 16, see NFR07_RESULTS.md)
 
 - Event search (Q-08): about 30 ms. Passes.
-- Organizer sales dashboard for one organizer: about 66 ms. Passes.
-- Q-03 about 130 ms and Q-10 about 74 ms. Pass.
+- Organizer sales dashboard for one organizer: 66–89 ms across runs. Passes.
+- Q-03 about 130 ms and Q-10 74–77 ms. Pass.
 - **Admin view of the sales dashboard (all organizers): about 1,800 ms. Fails.** The cause
   is the nested query `oc.rate > (SELECT avg(o2.rate) FROM occupancy o2 WHERE
   o2.organizer_id = oc.organizer_id)`: it runs once per result row (12,000 times),

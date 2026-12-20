@@ -25,10 +25,11 @@ Kurallar:
 | `crud/admin_users.py` | yeni | FR-15 SQL fonksiyonları |
 | `routes/admin_users.py` | yeni | FR-15 blueprint `admin_users` |
 | `templates/users/admin.html` | yeni | `/admin/users` sayfası (sade, Piko yeniden tasarlayacak) |
+| `crud/users.py` | küçük ayrım | `delete_or_deactivate_user` gövdesi `delete_or_deactivate_in(cur, user_id)`'e taşındı (davranış aynı) |
 | `app.py` | +2 satır | `admin_users_bp` import + `register_blueprint` |
 | `templates/base.html` | +1 satır | admin menüsüne `Users` linki (`admin_users.list_page`) |
 | `sql/tables/event.sql` | +4 indeks satırı | NFR-07 |
-| `perf/*` | yeni | NFR-07 veri üretici, ölçüm, sonuçlar |
+| `perf/*` | yeni | NFR-07 veri üretici, ölçüm, sonuçlar, yerel veritabanı kontrolü (`perf/_guard.py`) |
 | `tests/*` | yeni | pytest testleri (yerel veritabanıyla) |
 | `FRONTEND_HANDOFF.md` | yeni | bu dosya |
 
@@ -120,11 +121,13 @@ Gizli filtre alanları: işlemden sonra aynı filtreli listeye dönmek için. Ş
 ## 6. Test sonuçları
 
 Yerel PostgreSQL 16, ekip seed verisi (`python -m seed`) üzerinde:
-`DATABASE_URL=postgresql://...@localhost/brotatos_test python -m pytest tests -q` → **20 passed** (DATABASE_URL yoksa 20 skipped).
+`DATABASE_URL=postgresql://...@localhost/brotatos_test python -m pytest tests -q` → **29 passed** (DATABASE_URL yoksa hepsi skipped).
 
-- `tests/test_admin_users_crud.py` (7): filtreler, sipariş sayısı, Türkçe ve `%` araması,
+- `tests/test_admin_users_crud.py` (11): filtreler, sipariş sayısı, Türkçe ve `%` araması,
   rol kuralları, son admin, eşzamanlı iki admin (kilitsiz sürümde 5 denemede 2 kez
-  başarısız olduğu doğrulandı), aktif/pasif/silme.
+  başarısız olduğu doğrulandı), aktif/pasif/silme; silmede yetki kontrolü, hedef kilidi ve
+  silme/pasifleştirme tek transaction'da: işlem sırasında düşürülen admin `forbidden`,
+  o sırada admin yapılan hedef `admin_target` alır (kilit tutularak, zamanlamadan bağımsız test).
 - `tests/test_admin_users_routes.py` (6): erişim (ziyaretçi 302, user/organizer 403,
   admin 200), filtre ve sayfalama, rol değişikliği akışı, bozuk form girdileri,
   pasifleştirilen kullanıcının oturumunun düşmesi, sil / pasifleştir mesajı.
@@ -132,6 +135,8 @@ Yerel PostgreSQL 16, ekip seed verisi (`python -m seed`) üzerinde:
   siler, kullanılan mekân silinmez, organizatör başkasının mekânını düzenleyemez.
 - `tests/test_nfr07_indexes.py` (1): indeksler var, `init_db` iki kez çalışır, gereksiz
   `ticket_category(event_id)` indeksi yok (UNIQUE (event_id, name) zaten kapsıyor).
+- `tests/test_perf_guard.py` (5): NFR-07 script'leri yerel olmayan veya adında `perf`
+  geçmeyen veritabanında çalışmaz; ölçüm hata verse bile indeksler geri yüklenir.
 - `tests/test_conftest_guard.py` (2): DATABASE_URL yokken testler atlanır; yerel olmayan
   (ör. Neon) bir adres verilirse test çalışmadan durur.
 - NFR-07 ölçümü: `perf/NFR07_RESULTS.md` ve `perf/README.md`.
@@ -154,7 +159,7 @@ kayıt ekleyip siler.
 
 ## 8. Git
 
-- Dal: `furkan/admin-users-nfr07` (taban: `origin/main` @ `241b2aa`)
+- Dal: `furkan/admin-users-nfr07` (taban: `origin/main` @ `448a4cd`, PR #24 birleşmesi)
 - Commit'ler: `git log --oneline origin/main..furkan/admin-users-nfr07`
 - Yazar: `itu-itis-unutan23 <unutan23@itu.edu.tr>`
 - Birleştirme sırası önerisi: önce bu dal, sonra `furkan/figma-integration` main'in
