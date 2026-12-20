@@ -78,6 +78,41 @@ def home():
     return render_template("home.html", db_status=db_status, db_error=db_error)
 
 
+@app.after_request
+def add_security_headers(response):
+    """Apply baseline HTTP security headers (NFR-02)."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
+@app.errorhandler(403)
+def forbidden_error(_error):
+    return (
+        render_template(
+            "error.html",
+            code=403,
+            title="Access Denied",
+            message="You do not have permission to view or perform this action.",
+        ),
+        403,
+    )
+
+
+@app.errorhandler(404)
+def not_found_error(_error):
+    return (
+        render_template(
+            "error.html",
+            code=404,
+            title="Page Not Found",
+            message="The page or resource you requested could not be found.",
+        ),
+        404,
+    )
+
+
 if __name__ == "__main__":
     try:
         complete_ended_events()
