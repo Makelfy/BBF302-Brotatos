@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Top Organizers | Brotatos{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="actions" style="justify-content: space-between;">
+      <div>
+        <h1 style="margin: 0 0 0.25rem 0;">Most-Followed Organizers</h1>
+        <p class="muted" style="margin: 0;">
+          Q-09 (FR-03): verified organizers ranked by total followers (<code>RANK()</code>) with growth over the last {{ days }} days (<code>COUNT ... FILTER</code>).
+        </p>
+      </div>
+      <div class="actions">
+        <a href="{{ url_for('organizers.top_page', days=7) }}" class="btn {% if days != 7 %}btn-secondary{% endif %}">7d</a>
+        <a href="{{ url_for('organizers.top_page', days=30) }}" class="btn {% if days != 30 %}btn-secondary{% endif %}">30d</a>
+        <a href="{{ url_for('organizers.top_page', days=90) }}" class="btn {% if days != 90 %}btn-secondary{% endif %}">90d</a>
+        <a href="{{ url_for('organizers.list_page') }}" class="btn btn-secondary">All Organizers</a>
+      </div>
+    </div>
+
+    {% if organizers %}
+      <table style="margin-top: 1rem;">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Organizer</th>
+            <th>Total Followers</th>
+            <th>Last {{ days }} Days</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for org in organizers %}
+            <tr>
+              <td><strong>#{{ org.follower_rank }}</strong></td>
+              <td>
+                <a href="{{ url_for('organizers.detail_page', organizer_id=org.organizer_id) }}">
+                  <strong>{{ org.display_name }}</strong>
+                </a>
+                {% if org.bio %}<div class="muted">{{ org.bio }}</div>{% endif %}
+              </td>
+              <td><strong>{{ org.follower_count }}</strong></td>
+              <td>
+                <span class="badge badge-verified">+{{ org.recent_follows }}</span>
+              </td>
+              <td>
+                {% if current_user %}
+                  {% if current_user.user_id == org.organizer_id %}
+                    <span class="muted">Your profile</span>
+                  {% elif org.organizer_id in followed_ids %}
+                    <form method="post" action="{{ url_for('organizers.unfollow_action', organizer_id=org.organizer_id) }}">
+                      <button type="submit" class="btn-secondary">Unfollow</button>
+                    </form>
+                  {% else %}
+                    <form method="post" action="{{ url_for('organizers.follow_action', organizer_id=org.organizer_id) }}">
+                      <button type="submit">Follow</button>
+                    </form>
+                  {% endif %}
+                {% else %}
+                  <a href="{{ url_for('organizers.login_page') }}" class="muted">Sign in to follow</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-top: 1rem;">No verified organizers found yet.</p>
+    {% endif %}
+  </div>
+{% endblock %}

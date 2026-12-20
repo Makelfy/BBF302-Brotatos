@@ -11,6 +11,7 @@
         <a href="{{ url_for('home') }}"><strong>Brotatos</strong></a>
         <a href="{{ url_for('events.list_page') }}">Events</a>
         <a href="{{ url_for('organizers.list_page') }}">Organizers</a>
+        <a href="{{ url_for('organizers.top_page') }}">Top Organizers</a>
         <a href="{{ url_for('orders.available_page') }}">Tickets Available</a>
         {% if current_user %}
           <a href="{{ url_for('events.feed_page') }}">My Feed</a>
