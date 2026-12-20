@@ -13,7 +13,3 @@ CREATE TABLE IF NOT EXISTS ticket_category (
     CONSTRAINT ticket_category_sales_chk      CHECK (sales_end > sales_start),
     CONSTRAINT ticket_category_name_not_blank CHECK (length(trim(name)) > 0)
 );
-
-
--- NFR-07 (Mehmet Furkan Unutan): every ticket query joins ticket_category on event_id.
-CREATE INDEX IF NOT EXISTS ticket_category_event_idx ON ticket_category (event_id);

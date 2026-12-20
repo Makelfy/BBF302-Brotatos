@@ -25,7 +25,10 @@ Both scripts refuse to run unless the database name contains `perf`.
 that prefixes each statement with `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, so the
 measured SQL is always the code the app runs. Each query: one warm-up run, then the
 median of five runs, first without and then with the NFR-07 indexes
-(`sql/tables/event.sql`, `sql/tables/ticket_category.sql`).
+(`sql/tables/event.sql`: `event(category_id)`, `event(venue_id)`, `event(organizer_id)`,
+partial `event(start_datetime) WHERE status = 'published'`). `ticket_category(event_id)` gets
+no extra index: the existing `UNIQUE (event_id, name)` constraint already builds a B-tree whose
+leading column is `event_id`, which serves every lookup and join on `event_id`.
 
 - Event search: Q-08 `list_events_with_tickets_left` (the app's search/filter page;
   a full FR-01 keyword/category/date/price search is not in the code yet).
@@ -35,9 +38,9 @@ median of five runs, first without and then with the NFR-07 indexes
 
 ## Findings (20 December 2026, PostgreSQL 16, see NFR07_RESULTS.md)
 
-- Event search (Q-08): about 29 ms. Passes.
-- Organizer sales dashboard for one organizer: about 68 ms. Passes.
-- Q-03 about 120 ms and Q-10 about 64 ms. Pass.
+- Event search (Q-08): about 30 ms. Passes.
+- Organizer sales dashboard for one organizer: about 66 ms. Passes.
+- Q-03 about 130 ms and Q-10 about 74 ms. Pass.
 - **Admin view of the sales dashboard (all organizers): about 1,800 ms. Fails.** The cause
   is the nested query `oc.rate > (SELECT avg(o2.rate) FROM occupancy o2 WHERE
   o2.organizer_id = oc.organizer_id)`: it runs once per result row (12,000 times),
@@ -46,10 +49,12 @@ median of five runs, first without and then with the NFR-07 indexes
   `avg(sum(s.sold)::numeric / NULLIF(sum(s.quota), 0)) OVER (PARTITION BY e.organizer_id) AS org_avg`,
   and comparing `oc.rate > oc.org_avg` returns exactly the same 12,000 rows in about
   74 ms. This is Nagehan's query, so it is left unchanged here and suggested to her.
-- The NFR-07 indexes change these timings by less than 10%: at this volume every
+- The NFR-07 indexes change these timings by about 10% or less: at this volume every
   measured query aggregates whole tables (all ticket categories or all tickets) before
   filtering, so PostgreSQL chooses sequential scans. The indexes still matter for
   single-event and single-organizer lookups (event detail, organizer pages, deleting a
   category or venue checks `event.category_id` / `event.venue_id`).
+- These are local measurements (warm cache); absolute times on the shared Neon database
+  may differ.
 - The 10x data is generated with SQL instead of running the team seeders with a scale
   factor (the proposal's wording), so no member's seeder had to change.

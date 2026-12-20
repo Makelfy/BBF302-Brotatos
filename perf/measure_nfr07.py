@@ -32,14 +32,14 @@ RUNS = 5
 LIMIT_MS = 300
 RESULTS = Path(__file__).resolve().parent / "NFR07_RESULTS.md"
 
-# Name -> CREATE statement, as in sql/tables/event.sql and ticket_category.sql.
+# Name -> CREATE statement, as in sql/tables/event.sql. ticket_category(event_id)
+# is already covered by the UNIQUE (event_id, name) index, so it gets none.
 NFR07_INDEXES = {
     "event_category_idx": "CREATE INDEX event_category_idx ON event (category_id)",
     "event_venue_idx": "CREATE INDEX event_venue_idx ON event (venue_id)",
     "event_organizer_idx": "CREATE INDEX event_organizer_idx ON event (organizer_id)",
     "event_published_start_idx":
         "CREATE INDEX event_published_start_idx ON event (start_datetime) WHERE status = 'published'",
-    "ticket_category_event_idx": "CREATE INDEX ticket_category_event_idx ON ticket_category (event_id)",
 }
 
 
@@ -131,7 +131,6 @@ def set_indexes(present: bool) -> None:
             if present:
                 cur.execute(create)
         cur.execute("ANALYZE event")
-        cur.execute("ANALYZE ticket_category")
 
 
 def table_counts() -> dict[str, int]:
@@ -180,8 +179,8 @@ def main() -> None:
         lines.append(f"| {group} | {label} | {before:.1f} | {after:.1f} | {'yes' if after < LIMIT_MS else 'NO'} |")
     lines += [
         "",
-        "Measured with an in-memory cache on a local PostgreSQL; the shared Neon database adds network",
-        "latency per request but not per row, so the relative result holds.",
+        "Local measurement (warm cache, local PostgreSQL). Absolute times on the shared Neon",
+        "database may differ (smaller autoscaling compute, cold cache, network latency).",
         "",
         "## Plan of the one-organizer sales dashboard with indexes",
         "",

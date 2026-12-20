@@ -1,9 +1,10 @@
 """Shared fixtures for tests that run against a real PostgreSQL database.
 
 The tests need DATABASE_URL pointing at a local, seeded database
-(python -c "import db; db.init_db()" and python -m seed). They are skipped
-when DATABASE_URL is not set. Never point DATABASE_URL at the shared Neon
-database while running them: they insert and delete rows.
+(python -c "import db; db.init_db()" and python -m seed). Without DATABASE_URL
+every test is skipped. With a DATABASE_URL whose host is not this machine
+(for example the shared Neon database) the run stops before any test, because
+the tests insert, update and delete rows.
 """
 import os
 import sys
@@ -11,13 +12,27 @@ import uuid
 from pathlib import Path
 
 import pytest
+from psycopg.conninfo import conninfo_to_dict
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-if not os.environ.get("DATABASE_URL"):
-    pytest.skip("DATABASE_URL is not set; database tests skipped", allow_module_level=True)
-
 from db import get_connection  # noqa: E402
+
+DATABASE_URL = os.environ.get("DATABASE_URL")
+LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1"}
+
+if DATABASE_URL:
+    _host = str(conninfo_to_dict(DATABASE_URL).get("host") or "")
+    if _host not in LOCAL_HOSTS and not _host.startswith("/"):
+        pytest.exit(f"Refusing to run database tests on host '{_host}': use a local PostgreSQL "
+                    "database (the tests insert and delete rows).", returncode=2)
+
+
+def pytest_collection_modifyitems(config, items):
+    if not DATABASE_URL:
+        skip = pytest.mark.skip(reason="DATABASE_URL is not set; database tests skipped")
+        for item in items:
+            item.add_marker(skip)
 
 
 def run_sql(sql: str, params: dict | None = None) -> list[tuple]:
