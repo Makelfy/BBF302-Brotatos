@@ -2,6 +2,9 @@
 
 The complete data model: 10 tables, 2 per team member.
 
+- **Conceptual ER Diagram (Chen/EER Notation — mandatory for Milestone 4):** [chen-er-diagram.png](chen-er-diagram.png) ([chen-er-diagram.svg](chen-er-diagram.svg))
+- **Relational Database Diagram (Crow's Foot Notation — optional additional view):** [er-diagram.png](er-diagram.png) and Mermaid source below.
+
 | #   | Table               | Owner                 |
 | --- | ------------------- | --------------------- |
 | 1   | `users`             | Bahadır Karadağ       |
@@ -188,7 +191,8 @@ unless stated otherwise.
 | verified_by   | INT          | FK → users(user_id)     | NULL, ON DELETE SET NULL                                           |
 
 Rules: verifying sets `status = 'verified'`, `verified_at`, `verified_by` **and**
-`users.role = 'organizer'` in one transaction (FR-07). CHECK `(status = 'pending') OR verified_at IS NOT NULL`.
+`users.role = 'organizer'` in one transaction (FR-07). Non-blank `display_name`
+and optional `contact_email` format CHECKs are enforced in SQL.
 
 ### 3. category — Mehmet Furkan Unutan
 
@@ -256,8 +260,9 @@ count is rejected by the application (M1 CRUD note).
 | paid_at        | TIMESTAMPTZ |                     | NULL                                                                      |
 | refunded_at    | TIMESTAMPTZ |                     | NULL                                                                      |
 
-Rules: CHECK `status <> 'paid' OR paid_at IS NOT NULL`;
-CHECK `status <> 'refunded' OR refunded_at IS NOT NULL`.
+Rules: two-way CHECKs `(status IN ('paid', 'refunded')) = (paid_at IS NOT NULL)`,
+`(payment_method IS NOT NULL) = (paid_at IS NOT NULL)`, and
+`(status = 'refunded') = (refunded_at IS NOT NULL)`.
 
 ### 8. ticket — Muhammed Nusret Yavuz
 
@@ -272,8 +277,8 @@ CHECK `status <> 'refunded' OR refunded_at IS NOT NULL`.
 | status             | VARCHAR(20)   |                                          | NOT NULL, DEFAULT 'valid', IN ('valid','used','cancelled') |
 | checked_in_at      | TIMESTAMPTZ   |                                          | NULL                                                       |
 
-Rules: CHECK `status <> 'used' OR checked_in_at IS NOT NULL`. Purchase (FR-04) locks the ticket_category row with
-`SELECT ... FOR UPDATE` before counting, so two buyers cannot oversell the quota.
+Rules: two-way CHECK `(status = 'used') = (checked_in_at IS NOT NULL)`. Purchase (FR-04) locks the `event` row with
+`SELECT ... FOR UPDATE` before checking each category's remaining quota, so two buyers cannot oversell.
 
 ### 9. follow — Ömer Faruk Demir
 

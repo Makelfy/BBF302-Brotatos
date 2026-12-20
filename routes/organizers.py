@@ -33,7 +33,7 @@ from crud.organizer_profile import (
     update_organizer_profile,
     withdraw_application,
 )
-from crud.users import authenticate, get_user
+from crud.users import authenticate
 
 organizers_bp = Blueprint("organizers", __name__)
 
@@ -43,7 +43,7 @@ def _require_user():
 
 
 # ---------------------------------------------------------------------------
-# Auth (backed by crud/users.py) + quick dev switcher for TA demo
+# Auth (backed by crud/users.py, NFR-02)
 # ---------------------------------------------------------------------------
 @organizers_bp.route("/login", methods=["GET", "POST"])
 def login_page():
@@ -54,6 +54,7 @@ def login_page():
         if user is None:
             flash("Invalid e-mail/password or inactive account.", "error")
         else:
+            session.clear()
             session["user_id"] = user["user_id"]
             flash(f"Signed in as {user['full_name']} ({user['role']}).", "success")
             return redirect(url_for("organizers.list_page"))
@@ -62,31 +63,9 @@ def login_page():
 
 @organizers_bp.post("/logout")
 def logout_action():
-    session.pop("user_id", None)
+    session.clear()
     flash("Signed out.", "info")
     return redirect(url_for("home"))
-
-
-@organizers_bp.post("/dev/switch-user")
-def switch_user():
-    raw_id = request.form.get("user_id", "").strip()
-    if not raw_id:
-        session.pop("user_id", None)
-        flash("Signed out (visitor mode).", "info")
-    else:
-        try:
-            uid = int(raw_id)
-        except ValueError:
-            flash("Invalid user ID.", "error")
-            return redirect(request.referrer or url_for("home"))
-
-        user = get_user(uid)
-        if user is None or not user["is_active"]:
-            flash("Selected user does not exist or is inactive.", "error")
-        else:
-            session["user_id"] = user["user_id"]
-            flash(f"Switched to {user['full_name']} ({user['role']}).", "success")
-    return redirect(request.referrer or url_for("organizers.list_page"))
 
 
 # ---------------------------------------------------------------------------
@@ -230,8 +209,8 @@ def top_page():
 def my_profile_page():
     user = _require_user()
     if user is None:
-        flash("Sign in (or pick a user in the top bar) to manage your organizer profile.", "error")
-        return redirect(url_for("organizers.list_page"))
+        flash("Please sign in to manage your organizer profile.", "error")
+        return redirect(url_for("organizers.login_page"))
 
     profile = get_organizer_profile(user["user_id"])
     follower_count = get_follower_count(user["user_id"]) if profile else 0

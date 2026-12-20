@@ -50,6 +50,7 @@ def register_page():
                 full_name=full_name,
                 phone=phone,
             )
+            session.clear()
             session["user_id"] = user["user_id"]
             flash(f"Account created. Welcome, {user['full_name']}!", "success")
             return redirect(url_for("users.profile_page"))

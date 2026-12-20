@@ -75,18 +75,31 @@ def get_event(event_id: int) -> dict | None:
         return cur.fetchone()
 
 
-def list_events(organizer_id: int | None, status: str | None = None) -> list[dict]:
+def list_events(
+    organizer_id: int | None,
+    status: str | None = None,
+    upcoming_only: bool = False,
+) -> list[dict]:
     """'List my events': the organizer's events (all events for an admin) with
-    venue and category, optionally filtered by status, ordered by start time."""
+    venue and category, optionally filtered by status and upcoming/ongoing only,
+    ordered by start time."""
     sql = f"""
         SELECT {EVENT_COLUMNS}
         {EVENT_JOINS}
         WHERE {OWNER_FILTER}
           AND (%(status)s::varchar IS NULL OR e.status = %(status)s)
+          AND (NOT %(upcoming_only)s OR e.end_datetime >= now())
         ORDER BY e.start_datetime
     """
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(sql, {"organizer_id": organizer_id, "status": status})
+        cur.execute(
+            sql,
+            {
+                "organizer_id": organizer_id,
+                "status": status,
+                "upcoming_only": upcoming_only,
+            },
+        )
         return cur.fetchall()
 
 
@@ -151,6 +164,20 @@ def cancel_event(event_id: int, organizer_id: int | None) -> bool:
         # same transaction: refund / cancel the orders and tickets of the event.
         cancel_orders_of_event(cur, event_id)
         return True
+
+
+def complete_ended_events() -> int:
+    """Automatically transition published events whose end_datetime has passed
+    to 'completed'. Returns the number of rows updated."""
+    sql = """
+        UPDATE event
+        SET status = 'completed'
+        WHERE status = 'published'
+          AND end_datetime < now()
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(sql)
+        return cur.rowcount
 
 
 # ---------------------------------------------------------------- D ----------
