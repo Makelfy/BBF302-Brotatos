@@ -7,6 +7,8 @@ All database interactions delegate to raw-SQL functions in:
 """
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 import psycopg
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 
@@ -33,7 +35,8 @@ from crud.organizer_profile import (
     update_organizer_profile,
     withdraw_application,
 )
-from crud.users import authenticate, get_user
+from crud.users import authenticate
+from routes._auth import login_required, roles_required
 
 organizers_bp = Blueprint("organizers", __name__)
 
@@ -42,8 +45,23 @@ def _require_user():
     return getattr(g, "current_user", None)
 
 
+def _safe_redirect_target(fallback: str) -> str:
+    """Prevent open redirects via forged Referer headers."""
+    ref = request.referrer
+    if not ref:
+        return fallback
+    parsed = urlsplit(ref)
+    if parsed.scheme in ("", "http", "https") and (
+        not parsed.netloc or parsed.netloc == request.host
+    ):
+        path = parsed.path or "/"
+        if path.startswith("/") and not path.startswith("//"):
+            return f"{path}?{parsed.query}" if parsed.query else path
+    return fallback
+
+
 # ---------------------------------------------------------------------------
-# Auth (backed by crud/users.py) + quick dev switcher for TA demo
+# Auth (backed by crud/users.py, NFR-02)
 # ---------------------------------------------------------------------------
 @organizers_bp.route("/login", methods=["GET", "POST"])
 def login_page():
@@ -54,6 +72,7 @@ def login_page():
         if user is None:
             flash("Invalid e-mail/password or inactive account.", "error")
         else:
+            session.clear()
             session["user_id"] = user["user_id"]
             flash(f"Signed in as {user['full_name']} ({user['role']}).", "success")
             return redirect(url_for("organizers.list_page"))
@@ -62,31 +81,9 @@ def login_page():
 
 @organizers_bp.post("/logout")
 def logout_action():
-    session.pop("user_id", None)
+    session.clear()
     flash("Signed out.", "info")
     return redirect(url_for("home"))
-
-
-@organizers_bp.post("/dev/switch-user")
-def switch_user():
-    raw_id = request.form.get("user_id", "").strip()
-    if not raw_id:
-        session.pop("user_id", None)
-        flash("Signed out (visitor mode).", "info")
-    else:
-        try:
-            uid = int(raw_id)
-        except ValueError:
-            flash("Invalid user ID.", "error")
-            return redirect(request.referrer or url_for("home"))
-
-        user = get_user(uid)
-        if user is None or not user["is_active"]:
-            flash("Selected user does not exist or is inactive.", "error")
-        else:
-            session["user_id"] = user["user_id"]
-            flash(f"Switched to {user['full_name']} ({user['role']}).", "success")
-    return redirect(request.referrer or url_for("organizers.list_page"))
 
 
 # ---------------------------------------------------------------------------
@@ -145,12 +142,9 @@ def detail_page(organizer_id: int):
 # FOLLOW CRUD (FR-03): Follow, Unfollow, View followed organizers
 # ---------------------------------------------------------------------------
 @organizers_bp.post("/organizers/<int:organizer_id>/follow")
+@login_required
 def follow_action(organizer_id: int):
     user = _require_user()
-    if user is None:
-        flash("Sign in first to follow an organizer.", "error")
-        return redirect(request.referrer or url_for("organizers.list_page"))
-
     try:
         created = follow_organizer(user["user_id"], organizer_id)
         if created:
@@ -160,32 +154,28 @@ def follow_action(organizer_id: int):
     except CannotFollowSelf:
         flash("You cannot follow your own organizer profile.", "error")
 
-    return redirect(request.referrer or url_for("organizers.detail_page", organizer_id=organizer_id))
+    return redirect(
+        _safe_redirect_target(url_for("organizers.detail_page", organizer_id=organizer_id))
+    )
 
 
 @organizers_bp.post("/organizers/<int:organizer_id>/unfollow")
+@login_required
 def unfollow_action(organizer_id: int):
     user = _require_user()
-    if user is None:
-        flash("Sign in first to unfollow an organizer.", "error")
-        return redirect(request.referrer or url_for("organizers.list_page"))
-
     removed = unfollow_organizer(user["user_id"], organizer_id)
     if removed:
         flash("Organizer unfollowed.", "info")
     else:
         flash("You were not following this organizer.", "info")
 
-    return redirect(request.referrer or url_for("organizers.following_page"))
+    return redirect(_safe_redirect_target(url_for("organizers.following_page")))
 
 
 @organizers_bp.get("/following")
+@login_required
 def following_page():
     user = _require_user()
-    if user is None:
-        flash("Sign in first to see organizers you follow.", "error")
-        return redirect(url_for("organizers.list_page"))
-
     followed = list_followed_organizers(user["user_id"])
     org_ids = [o["organizer_id"] for o in followed]
     counts = get_follower_counts(org_ids) if org_ids else {}
@@ -227,12 +217,9 @@ def top_page():
 # ORGANIZER PROFILE CRUD (FR-07): Apply, Edit own profile, Withdraw pending
 # ---------------------------------------------------------------------------
 @organizers_bp.get("/organizers/me")
+@login_required
 def my_profile_page():
     user = _require_user()
-    if user is None:
-        flash("Sign in (or pick a user in the top bar) to manage your organizer profile.", "error")
-        return redirect(url_for("organizers.list_page"))
-
     profile = get_organizer_profile(user["user_id"])
     follower_count = get_follower_count(user["user_id"]) if profile else 0
     return render_template(
@@ -243,12 +230,9 @@ def my_profile_page():
 
 
 @organizers_bp.post("/organizers/apply")
+@login_required
 def apply_action():
     user = _require_user()
-    if user is None:
-        flash("You must be signed in to apply as an organizer.", "error")
-        return redirect(url_for("organizers.list_page"))
-
     display_name = (request.form.get("display_name") or "").strip()
     if not display_name:
         flash("Display name is required.", "error")
@@ -272,12 +256,9 @@ def apply_action():
 
 
 @organizers_bp.post("/organizers/me/edit")
+@login_required
 def edit_own_action():
     user = _require_user()
-    if user is None:
-        flash("You must be signed in to edit your organizer profile.", "error")
-        return redirect(url_for("organizers.list_page"))
-
     display_name = (request.form.get("display_name") or "").strip()
     if not display_name:
         flash("Display name cannot be blank.", "error")
@@ -302,12 +283,9 @@ def edit_own_action():
 
 
 @organizers_bp.post("/organizers/me/withdraw")
+@login_required
 def withdraw_action():
     user = _require_user()
-    if user is None:
-        flash("You must be signed in to withdraw an application.", "error")
-        return redirect(url_for("organizers.list_page"))
-
     if withdraw_application(user["user_id"]):
         flash("Your pending organizer application has been withdrawn.", "success")
     else:
@@ -319,28 +297,25 @@ def withdraw_action():
 # ADMIN (FR-07): Pending queue (oldest first), Approve (transactional), Suspend
 # ---------------------------------------------------------------------------
 @organizers_bp.get("/admin/organizers")
+@roles_required("admin")
 def admin_queue_page():
-    user = _require_user()
-    if user is None or user["role"] != "admin":
-        flash("Admin access required. Sign in as an admin first.", "error")
-        return redirect(url_for("organizers.list_page"))
+    raw_status = (request.args.get("status") or "").strip().lower()
+    status_filter = raw_status if raw_status in ("pending", "verified", "suspended") else None
 
     pending = list_pending_applications()
-    all_profiles = list_organizers(status=None)
+    all_profiles = list_organizers(status=status_filter)
     return render_template(
         "organizers/admin.html",
         pending=pending,
         all_profiles=all_profiles,
+        status_filter=status_filter,
     )
 
 
 @organizers_bp.post("/admin/organizers/<int:organizer_id>/approve")
+@roles_required("admin")
 def admin_approve_action(organizer_id: int):
     user = _require_user()
-    if user is None or user["role"] != "admin":
-        flash("Admin access required.", "error")
-        return redirect(url_for("organizers.list_page"))
-
     if approve_organizer(organizer_id=organizer_id, admin_id=user["user_id"]):
         flash(
             f"Organizer #{organizer_id} approved (status='verified' and users.role='organizer').",
@@ -352,12 +327,8 @@ def admin_approve_action(organizer_id: int):
 
 
 @organizers_bp.post("/admin/organizers/<int:organizer_id>/suspend")
+@roles_required("admin")
 def admin_suspend_action(organizer_id: int):
-    user = _require_user()
-    if user is None or user["role"] != "admin":
-        flash("Admin access required.", "error")
-        return redirect(url_for("organizers.list_page"))
-
     if suspend_organizer(organizer_id=organizer_id):
         flash(f"Organizer #{organizer_id} suspended.", "success")
     else:

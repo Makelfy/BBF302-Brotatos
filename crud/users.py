@@ -4,6 +4,7 @@ Milestone 2, section 8:
   C  Register an account           (Visitor)          FR-02
   R  Log in / view profile         (Registered User)  FR-02
   U  Edit profile / change password (Registered User) FR-02
+  U  Change user role / active flag (Admin)           FR-15
   U/D Deactivate or delete a user  (Admin)            FR-15
 """
 from psycopg import errors
@@ -14,10 +15,15 @@ from db import get_connection
 
 # password_hash is never returned to callers.
 USER_COLUMNS = "user_id, email, full_name, phone, role, is_active, created_at"
+VALID_ROLES = ("user", "organizer", "admin")
 
 
 class EmailAlreadyExists(Exception):
     """Raised when registering with an e-mail that is already used."""
+
+
+class RoleChangeError(Exception):
+    """Raised when an admin role or account-status change violates a business rule."""
 
 
 # ---------------------------------------------------------------- C ----------
@@ -120,6 +126,105 @@ def change_password(user_id: int, old_password: str, new_password: str) -> bool:
         cur.execute("UPDATE users SET password_hash = %(password_hash)s WHERE user_id = %(user_id)s",
                     {"user_id": user_id, "password_hash": generate_password_hash(new_password)})
         return True
+
+
+def change_user_role(user_id: int, new_role: str, acting_admin_id: int) -> dict:
+    """Admin action (FR-15): change a user's role inside one transaction.
+
+    Business rules enforced:
+      - `new_role` must be one of ('user', 'organizer', 'admin').
+      - An admin cannot change their own role (prevents self-demotion).
+      - The last active admin cannot be demoted.
+      - Assigning 'organizer' requires a verified row in `organizer_profile`.
+
+    Returns the updated user dict, or raises RoleChangeError.
+    """
+    if new_role not in VALID_ROLES:
+        raise RoleChangeError(f"Invalid role: {new_role!r}.")
+    if user_id == acting_admin_id:
+        raise RoleChangeError("Administrators cannot change their own role.")
+
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT user_id, role, is_active FROM users WHERE user_id = %(user_id)s FOR UPDATE",
+            {"user_id": user_id},
+        )
+        target = cur.fetchone()
+        if target is None:
+            raise RoleChangeError("User not found.")
+
+        if target["role"] == "admin" and new_role != "admin" and target["is_active"]:
+            cur.execute(
+                """
+                SELECT COUNT(*) AS remaining_admins
+                FROM users
+                WHERE role = 'admin' AND is_active = TRUE AND user_id <> %(user_id)s
+                """,
+                {"user_id": user_id},
+            )
+            if cur.fetchone()["remaining_admins"] == 0:
+                raise RoleChangeError("Cannot demote the last active administrator.")
+
+        if new_role == "organizer":
+            cur.execute(
+                "SELECT status FROM organizer_profile WHERE organizer_id = %(user_id)s",
+                {"user_id": user_id},
+            )
+            profile = cur.fetchone()
+            if profile is None or profile["status"] != "verified":
+                raise RoleChangeError(
+                    "Only users with a verified organizer profile can be assigned the 'organizer' role."
+                )
+
+        cur.execute(
+            f"""
+            UPDATE users
+            SET role = %(new_role)s
+            WHERE user_id = %(user_id)s
+            RETURNING {USER_COLUMNS}
+            """,
+            {"user_id": user_id, "new_role": new_role},
+        )
+        return cur.fetchone()
+
+
+def set_user_active(user_id: int, is_active: bool, acting_admin_id: int) -> dict:
+    """Admin action (FR-15): activate or deactivate an account.
+    Prevents an admin from deactivating themselves or the last active admin."""
+    if not is_active and user_id == acting_admin_id:
+        raise RoleChangeError("Administrators cannot deactivate their own account.")
+
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "SELECT user_id, role, is_active FROM users WHERE user_id = %(user_id)s FOR UPDATE",
+            {"user_id": user_id},
+        )
+        target = cur.fetchone()
+        if target is None:
+            raise RoleChangeError("User not found.")
+
+        if not is_active and target["role"] == "admin" and target["is_active"]:
+            cur.execute(
+                """
+                SELECT COUNT(*) AS remaining_admins
+                FROM users
+                WHERE role = 'admin' AND is_active = TRUE AND user_id <> %(user_id)s
+                """,
+                {"user_id": user_id},
+            )
+            if cur.fetchone()["remaining_admins"] == 0:
+                raise RoleChangeError("Cannot deactivate the last active administrator.")
+
+        cur.execute(
+            f"""
+            UPDATE users
+            SET is_active = %(is_active)s
+            WHERE user_id = %(user_id)s
+            RETURNING {USER_COLUMNS}
+            """,
+            {"user_id": user_id, "is_active": is_active},
+        )
+        return cur.fetchone()
 
 
 # ---------------------------------------------------------------- U / D ------

@@ -9,13 +9,16 @@ All database interactions delegate to raw-SQL functions in:
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import time
 
 import psycopg
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from psycopg.rows import dict_row
 
 from crud.event import (
+    EventUpdateError,
     cancel_event,
+    complete_ended_events,
     create_event,
     delete_event,
     get_event,
@@ -35,6 +38,21 @@ events_bp = Blueprint("events", __name__)
 
 ISTANBUL = timezone(timedelta(hours=3))
 VALID_STATUSES = ("draft", "published", "cancelled", "completed")
+_COMPLETION_SYNC_INTERVAL = 60.0
+_last_completion_sync: float = 0.0
+
+
+def _sync_completed_events() -> None:
+    """Mark ended published events as completed, throttled to at most once per minute."""
+    global _last_completion_sync
+    now_mono = time.monotonic()
+    if now_mono - _last_completion_sync < _COMPLETION_SYNC_INTERVAL:
+        return
+    try:
+        complete_ended_events()
+        _last_completion_sync = now_mono
+    except Exception:
+        pass
 
 
 def _list_categories() -> list[dict]:
@@ -79,13 +97,15 @@ def _can_manage_event(user: dict | None, event: dict) -> bool:
 # ---------------------------------------------------------------------------
 @events_bp.get("/events")
 def list_page():
-    events = list_events(organizer_id=None, status="published")
+    _sync_completed_events()
+    events = list_events(organizer_id=None, status="published", upcoming_only=True)
     return render_template("events/list.html", events=events)
 
 
 @events_bp.get("/feed")
 @login_required
 def feed_page():
+    _sync_completed_events()
     user = current_user()
     events = personalized_feed(user["user_id"])
     is_personalized = bool(events and events[0]["is_personalized"])
@@ -98,6 +118,7 @@ def feed_page():
 
 @events_bp.get("/events/<int:event_id>")
 def detail_page(event_id: int):
+    _sync_completed_events()
     event = get_event(event_id)
     if event is None:
         abort(404)
@@ -127,6 +148,7 @@ def detail_page(event_id: int):
 @events_bp.get("/organizer/events")
 @roles_required("organizer", "admin")
 def manage_page():
+    _sync_completed_events()
     user = current_user()
     status_filter = (request.args.get("status") or "").strip() or None
     if status_filter not in VALID_STATUSES:
@@ -300,6 +322,8 @@ def edit_page(event_id: int):
                 flash("Event updated.", "success")
                 return redirect(url_for("events.detail_page", event_id=event_id))
             flash("Event could not be updated (must be draft or published).", "error")
+        except EventUpdateError as exc:
+            flash(str(exc), "error")
         except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation) as exc:
             flash(f"Invalid event data: {exc.diag.constraint_name or exc}", "error")
 

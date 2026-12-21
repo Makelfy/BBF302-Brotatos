@@ -37,6 +37,10 @@ EVENT_JOINS = """
 OWNER_FILTER = "(%(organizer_id)s::int IS NULL OR e.organizer_id = %(organizer_id)s)"
 
 
+class EventUpdateError(Exception):
+    """Raised when an event edit would violate cross-table venue or ticket rules."""
+
+
 # ---------------------------------------------------------------- C ----------
 
 def create_event(organizer_id: int, venue_id: int, category_id: int, title: str,
@@ -75,18 +79,31 @@ def get_event(event_id: int) -> dict | None:
         return cur.fetchone()
 
 
-def list_events(organizer_id: int | None, status: str | None = None) -> list[dict]:
+def list_events(
+    organizer_id: int | None,
+    status: str | None = None,
+    upcoming_only: bool = False,
+) -> list[dict]:
     """'List my events': the organizer's events (all events for an admin) with
-    venue and category, optionally filtered by status, ordered by start time."""
+    venue and category, optionally filtered by status and upcoming/ongoing only,
+    ordered by start time."""
     sql = f"""
         SELECT {EVENT_COLUMNS}
         {EVENT_JOINS}
         WHERE {OWNER_FILTER}
           AND (%(status)s::varchar IS NULL OR e.status = %(status)s)
+          AND (NOT %(upcoming_only)s OR e.end_datetime >= now())
         ORDER BY e.start_datetime
     """
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(sql, {"organizer_id": organizer_id, "status": status})
+        cur.execute(
+            sql,
+            {
+                "organizer_id": organizer_id,
+                "status": status,
+                "upcoming_only": upcoming_only,
+            },
+        )
         return cur.fetchall()
 
 
@@ -95,17 +112,15 @@ def list_events(organizer_id: int | None, status: str | None = None) -> list[dic
 def update_event(event_id: int, organizer_id: int | None, venue_id: int, category_id: int,
                  title: str, description: str | None,
                  start_datetime: datetime, end_datetime: datetime) -> bool:
-    """Edit the details of an own 'draft' or 'published' event.
-    Completed and cancelled events cannot be edited. Returns True if updated."""
-    sql = f"""
-        UPDATE event e
-        SET venue_id = %(venue_id)s, category_id = %(category_id)s,
-            title = trim(%(title)s), description = %(description)s,
-            start_datetime = %(start_datetime)s, end_datetime = %(end_datetime)s
-        WHERE e.event_id = %(event_id)s
-          AND {OWNER_FILTER}
-          AND e.status IN ('draft', 'published')
-        RETURNING e.event_id
+    """Edit the details of an own 'draft' or 'published' event inside one transaction.
+
+    Locks the event row (FOR UPDATE, matching ticket_category and buy_tickets) and
+    verifies cross-table ticket invariants before updating:
+      - the chosen venue's capacity is at least the event's total ticket quota,
+      - the new start_datetime is not earlier than any ticket category's sales_end.
+
+    Completed and cancelled events cannot be edited (returns False).
+    Raises EventUpdateError if a cross-table venue/ticket rule would be violated.
     """
     params = {
         "event_id": event_id, "organizer_id": organizer_id,
@@ -113,8 +128,66 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
         "title": title, "description": description or None,
         "start_datetime": start_datetime, "end_datetime": end_datetime,
     }
-    with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(sql, params)
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        # Lock event row first (same lock order as ticket_category and buy_tickets).
+        cur.execute(
+            f"""
+            SELECT e.event_id
+            FROM event e
+            WHERE e.event_id = %(event_id)s
+              AND {OWNER_FILTER}
+              AND e.status IN ('draft', 'published')
+            FOR UPDATE
+            """,
+            {"event_id": event_id, "organizer_id": organizer_id},
+        )
+        if cur.fetchone() is None:
+            return False
+
+        cur.execute(
+            "SELECT capacity FROM venue WHERE venue_id = %(venue_id)s FOR SHARE",
+            {"venue_id": venue_id},
+        )
+        venue = cur.fetchone()
+        if venue is None:
+            raise EventUpdateError("Selected venue does not exist.")
+
+        cur.execute(
+            """
+            SELECT COALESCE(SUM(quota), 0) AS total_quota,
+                   MAX(sales_end)          AS max_sales_end,
+                   COALESCE(%(start_datetime)s < MAX(sales_end), FALSE) AS starts_before_sales_end
+            FROM ticket_category
+            WHERE event_id = %(event_id)s
+            """,
+            {"event_id": event_id, "start_datetime": start_datetime},
+        )
+        tier_stats = cur.fetchone()
+        total_quota = tier_stats["total_quota"]
+        max_sales_end = tier_stats["max_sales_end"]
+
+        if total_quota > venue["capacity"]:
+            raise EventUpdateError(
+                f"Selected venue capacity ({venue['capacity']}) is smaller than "
+                f"this event's existing ticket quota ({total_quota})."
+            )
+        if tier_stats["starts_before_sales_end"]:
+            raise EventUpdateError(
+                "Event start time cannot be earlier than the latest ticket sales end "
+                f"({max_sales_end.strftime('%Y-%m-%d %H:%M %Z')})."
+            )
+
+        cur.execute(
+            """
+            UPDATE event
+            SET venue_id = %(venue_id)s, category_id = %(category_id)s,
+                title = trim(%(title)s), description = %(description)s,
+                start_datetime = %(start_datetime)s, end_datetime = %(end_datetime)s
+            WHERE event_id = %(event_id)s
+            RETURNING event_id
+            """,
+            params,
+        )
         return cur.fetchone() is not None
 
 
@@ -151,6 +224,20 @@ def cancel_event(event_id: int, organizer_id: int | None) -> bool:
         # same transaction: refund / cancel the orders and tickets of the event.
         cancel_orders_of_event(cur, event_id)
         return True
+
+
+def complete_ended_events() -> int:
+    """Automatically transition published events whose end_datetime has passed
+    to 'completed'. Returns the number of rows updated."""
+    sql = """
+        UPDATE event
+        SET status = 'completed'
+        WHERE status = 'published'
+          AND end_datetime < now()
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(sql)
+        return cur.rowcount
 
 
 # ---------------------------------------------------------------- D ----------

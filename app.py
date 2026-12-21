@@ -1,8 +1,11 @@
 import os
 
+from dotenv import load_dotenv
 from flask import Flask, g, render_template, request, session
-from psycopg.rows import dict_row
 
+load_dotenv()
+
+from crud.event import complete_ended_events
 from crud.users import get_user
 from db import get_connection
 from routes.admin_users import admin_users_bp
@@ -16,7 +19,16 @@ from routes.users import users_bp
 from routes.venues import venues_bp
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-brotatos-secret")
+
+_secret_key = (os.environ.get("FLASK_SECRET_KEY") or "").strip()
+if not _secret_key:
+    raise RuntimeError(
+        "FLASK_SECRET_KEY environment variable is not set. "
+        "Copy .env.example to .env and set a random secret key."
+    )
+app.secret_key = _secret_key
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 app.register_blueprint(organizers_bp)
 app.register_blueprint(users_bp)
@@ -29,31 +41,12 @@ app.register_blueprint(orders_bp)
 app.register_blueprint(admin_users_bp)
 
 
-def _list_switchable_users(limit: int = 15) -> list[dict]:
-    """Small active-user list for the dev navbar switcher (demo accounts first)."""
-    sql = """
-        SELECT user_id, email, full_name, role
-        FROM users
-        WHERE is_active = TRUE
-        ORDER BY
-            (email LIKE '%%@brotatos.test') DESC,
-            CASE role WHEN 'admin' THEN 1 WHEN 'organizer' THEN 2 ELSE 3 END,
-            user_id ASC
-        LIMIT %(limit)s
-    """
-    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(sql, {"limit": limit})
-        return cur.fetchall()
-
-
 @app.before_request
 def load_current_user() -> None:
     g.current_user = None
-    g.switchable_users = []
     if request.endpoint == "static":
         return
     try:
-        g.switchable_users = _list_switchable_users()
         user_id = session.get("user_id")
         if user_id is not None:
             user = get_user(user_id)
@@ -69,7 +62,6 @@ def load_current_user() -> None:
 def inject_user_context() -> dict:
     return {
         "current_user": getattr(g, "current_user", None),
-        "switchable_users": getattr(g, "switchable_users", []),
     }
 
 
@@ -88,5 +80,45 @@ def home():
     return render_template("home.html", db_status=db_status, db_error=db_error)
 
 
+@app.after_request
+def add_security_headers(response):
+    """Apply baseline HTTP security headers (NFR-02)."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
+@app.errorhandler(403)
+def forbidden_error(_error):
+    return (
+        render_template(
+            "error.html",
+            code=403,
+            title="Access Denied",
+            message="You do not have permission to view or perform this action.",
+        ),
+        403,
+    )
+
+
+@app.errorhandler(404)
+def not_found_error(_error):
+    return (
+        render_template(
+            "error.html",
+            code=404,
+            title="Page Not Found",
+            message="The page or resource you requested could not be found.",
+        ),
+        404,
+    )
+
+
 if __name__ == "__main__":
-    app.run(debug=True)
+    try:
+        complete_ended_events()
+    except Exception:
+        pass
+    debug_mode = os.environ.get("FLASK_DEBUG", "").strip().lower() in ("1", "true", "yes")
+    app.run(debug=debug_mode)
