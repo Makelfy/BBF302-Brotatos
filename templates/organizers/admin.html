@@ -48,6 +48,12 @@
 
   <div class="card">
     <h2>All Organizer Profiles</h2>
+    <div class="actions" style="margin-bottom: 1rem;" role="group" aria-label="Filter organizer profiles by status">
+      <a class="btn {% if status_filter is not none %}btn-secondary{% endif %}" href="{{ url_for('organizers.admin_queue_page') }}">All</a>
+      {% for st in ('pending', 'verified', 'suspended') %}
+        <a class="btn {% if status_filter != st %}btn-secondary{% endif %}" href="{{ url_for('organizers.admin_queue_page', status=st) }}">{{ st|capitalize }}</a>
+      {% endfor %}
+    </div>
     {% if all_profiles %}
       <table>
         <thead>

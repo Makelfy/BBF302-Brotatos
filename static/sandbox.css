@@ -1,9 +1,43 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
   font-family: system-ui, -apple-system, sans-serif;
   margin: 0;
   background: #f8fafc;
   color: #0f172a;
   line-height: 1.5;
+}
+
+/* NFR-08 Accessibility: Skip link and visible keyboard focus indicators */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 1000;
+  padding: 0.6rem 1rem;
+  background: #0f172a;
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 0 0 6px 0;
+}
+
+.skip-link:focus {
+  left: 0;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+main:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 
 header {
@@ -14,25 +48,30 @@ header {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
 }
 
 header nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
 }
 
 header a {
   color: #e2e8f0;
   text-decoration: none;
   font-weight: 500;
+  padding: 0.15rem 0;
 }
 
 header a:hover {
   color: #ffffff;
   text-decoration: underline;
+}
+
+header a:focus-visible {
+  outline-color: #93c5fd;
 }
 
 .user-switcher {
@@ -54,12 +93,14 @@ main {
   border-radius: 8px;
   padding: 1.25rem;
   margin-bottom: 1.25rem;
+  overflow-x: auto;
 }
 
 .flash {
   padding: 0.75rem 1rem;
   border-radius: 6px;
   margin-bottom: 1rem;
+  font-weight: 500;
 }
 
 .flash-success { background: #dcfce7; color: #166534; }
@@ -110,16 +151,18 @@ input[type="email"],
 input[type="password"],
 input[type="url"],
 input[type="tel"],
+input[type="number"],
 input[type="datetime-local"],
 textarea,
 select {
   width: 100%;
   max-width: 480px;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid #cbd5e1;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #94a3b8;
   border-radius: 6px;
   font: inherit;
-  box-sizing: border-box;
+  background: #ffffff;
+  color: #0f172a;
 }
 
 .user-switcher select {
@@ -130,7 +173,8 @@ select {
 
 button, .btn {
   display: inline-block;
-  padding: 0.4rem 0.85rem;
+  padding: 0.45rem 0.9rem;
+  min-height: 2.25rem;
   border-radius: 6px;
   border: 1px solid #0f172a;
   background: #0f172a;
@@ -138,6 +182,11 @@ button, .btn {
   font: inherit;
   cursor: pointer;
   text-decoration: none;
+  line-height: 1.25;
+}
+
+button:hover, .btn:hover {
+  background: #1e293b;
 }
 
 button.btn-secondary, .btn-secondary {
@@ -145,9 +194,18 @@ button.btn-secondary, .btn-secondary {
   color: #0f172a;
 }
 
-button.btn-danger {
-  background: #dc2626;
-  border-color: #dc2626;
+button.btn-secondary:hover, .btn-secondary:hover {
+  background: #f1f5f9;
+}
+
+button.btn-danger, .btn-danger {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+button.btn-danger:hover, .btn-danger:hover {
+  background: #991b1b;
 }
 
 .actions {
@@ -158,6 +216,66 @@ button.btn-danger {
 }
 
 .muted {
-  color: #64748b;
+  color: #475569;
   font-size: 0.9rem;
+}
+
+/* NFR-03 Responsive layout for tablets and phones */
+@media (max-width: 768px) {
+  header {
+    padding: 0.75rem 1rem;
+  }
+
+  main {
+    margin: 1rem auto;
+    padding: 0 0.75rem;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  th, td {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  header nav {
+    gap: 0.4rem 0.75rem;
+    font-size: 0.92rem;
+  }
+
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="url"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="datetime-local"],
+  textarea,
+  select {
+    max-width: 100%;
+  }
+
+  .actions {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

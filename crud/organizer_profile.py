@@ -122,8 +122,9 @@ def list_organizers(status: str | None = "verified") -> list[dict]:
 # ---------------------------------------------------------------- U ----------
 
 def approve_organizer(organizer_id: int, admin_id: int) -> bool:
-    """Admin action (FR-07). In one transaction: set status = 'verified',
-    verified_at = now() and verified_by = admin_id, and set users.role = 'organizer'.
+    """Admin action (FR-07). In one transaction: verify that admin_id is an
+    active admin, set status = 'verified', verified_at = now() and
+    verified_by = admin_id, and set users.role = 'organizer'.
     Returns True if a pending/suspended profile was verified."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
@@ -134,6 +135,13 @@ def approve_organizer(organizer_id: int, admin_id: int) -> bool:
                 verified_by = %(admin_id)s
             WHERE organizer_id = %(organizer_id)s
               AND status IN ('pending', 'suspended')
+              AND EXISTS (
+                  SELECT 1
+                  FROM users
+                  WHERE user_id = %(admin_id)s
+                    AND role = 'admin'
+                    AND is_active = TRUE
+              )
             RETURNING organizer_id
             """,
             {"organizer_id": organizer_id, "admin_id": admin_id},

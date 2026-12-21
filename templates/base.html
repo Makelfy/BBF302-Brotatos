@@ -2,12 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{% block title %}Brotatos{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='sandbox.css') }}" />
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <header>
-      <nav>
+      <nav aria-label="Primary">
         <a href="{{ url_for('home') }}"><strong>Brotatos</strong></a>
         <a href="{{ url_for('events.list_page') }}">Events</a>
         <a href="{{ url_for('organizers.list_page') }}">Organizers</a>
@@ -47,10 +49,10 @@
       </div>
     </header>
 
-    <main>
+    <main id="main-content" tabindex="-1">
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}
-          <div class="flash flash-{{ category }}">{{ message }}</div>
+          <div class="flash flash-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
         {% endfor %}
       {% endwith %}
 
