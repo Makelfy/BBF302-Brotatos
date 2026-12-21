@@ -18,7 +18,7 @@
                 <option value="{{ m }}">{{ payment_labels[m] }}</option>
               {% endfor %}
             </select>
-            <button type="submit">{{ order.total }} ₺ öde</button>
+            <button type="submit">{{ money(order.total) }} öde</button>
           </form>
         {% endif %}
         {% if order.status == 'pending' %}
@@ -44,7 +44,7 @@
           </td>
         </tr>
         <tr><th>Etkinlik tarihi</th><td>{{ order.start_datetime.strftime('%Y-%m-%d %H:%M %Z') }}</td></tr>
-        <tr><th>Toplam</th><td><strong>{{ order.total }} TL</strong> ({{ order.ticket_count }} bilet)</td></tr>
+        <tr><th>Toplam</th><td><strong>{{ money(order.total) }}</strong> ({{ order.ticket_count }} bilet)</td></tr>
         <tr><th>Sipariş tarihi</th><td class="muted">{{ order.created_at.strftime('%Y-%m-%d %H:%M %Z') }}</td></tr>
         {% if order.paid_at %}
           <tr><th>Ödeme tarihi</th><td class="muted">{{ order.paid_at.strftime('%Y-%m-%d %H:%M %Z') }} · {{ payment_labels.get(order.payment_method, order.payment_method) }}</td></tr>
@@ -75,7 +75,7 @@
           <tr>
             <td><code>{{ t.ticket_code }}</code> <button type="button" class="btn" data-copy="{{ t.ticket_code }}"><img class="icon" src="{{ url_for('static',filename='img/copy.svg') }}" alt="">Kopyala</button></td>
             <td>{{ t.category_name }}</td>
-            <td>{{ t.price_paid }} TL</td>
+            <td>{{ money(t.price_paid) }}</td>
             <td>
               {% if t.status == 'valid' %}
                 <form method="post" action="{{ url_for('orders.rename_ticket_action', order_id=order.order_id, ticket_id=t.ticket_id) }}" class="actions" style="margin: 0;">

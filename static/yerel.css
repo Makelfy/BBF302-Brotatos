@@ -929,3 +929,16 @@ progress::-webkit-progress-value {border-radius:8px;background:var(--green)}
   .auth-art strong,.auth-art span {font-size:20px}
   .auth-body {padding:22px 18px}
 }
+
+/* Keyboard navigation and feedback */
+.skip-link {position:fixed;top:12px;left:12px;z-index:1000;transform:translateY(-160%);padding:12px 18px;background:var(--green);color:white;border-radius:8px}
+.skip-link:focus {transform:none}
+:where(a,button,input,select,textarea,summary):focus-visible {outline:3px solid #247459;outline-offset:3px;box-shadow:0 0 0 3px white}
+#main-content {scroll-margin-top:16px}
+#main-content:focus {outline:none}
+.filter-summary {margin:0 0 18px;justify-content:space-between}
+#events [hidden],.accounts tr[hidden] {display:none!important}
+.error-state {max-width:700px;margin:clamp(24px,7vw,100px) auto;text-align:center;padding:clamp(24px,6vw,64px)}
+.error-state .actions {justify-content:center;margin-top:26px}
+.error-state h1 {font-size:clamp(28px,4vw,44px);line-height:1.14;margin:16px 0}
+.error-state .badge {background:var(--lime);font-size:18px}

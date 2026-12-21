@@ -16,7 +16,7 @@
     <span class="badge badge-{{ o.status }}">{{ {'pending':'Ödeme bekliyor','paid':'Ödendi','refunded':'İade edildi','cancelled':'İptal edildi'}.get(o.status,o.status) }}</span>
   </div>
   <div class="order-head">
-    <strong>{{ o.ticket_count }} bilet · {{ o.total }} ₺</strong>
+    <strong>{{ o.ticket_count }} bilet · {{ money(o.total) }}</strong>
     <a class="btn btn-icon" href="{{ url_for('orders.detail_page',order_id=o.order_id) }}"><img alt="" src="{{ url_for('static',filename='img/ticket.svg') }}">{{ 'Ödemeye geç' if o.status == 'pending' else 'Sipariş detayı' }}</a>
   </div>
 </article>

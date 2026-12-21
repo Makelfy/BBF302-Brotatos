@@ -51,7 +51,7 @@
             <th>Etkinlikler</th>
             <th>Yaklaşan</th>
             <th>Satılan bilet</th>
-            <th>Gelir (₺)</th>
+            <th>Gelir</th>
             <th>Favoriler</th>
 
           </tr>
@@ -66,7 +66,7 @@
               <td>{{ c.event_count }}</td>
               <td>{{ c.upcoming_count }}</td>
               <td>{{ c.tickets_sold }}</td>
-              <td>{{ "{:,.2f}".format(c.revenue) }}</td>
+              <td>{{ money(c.revenue) }}</td>
               <td>{{ c.favorite_count }}</td>
 </tr>
           {% endfor %}

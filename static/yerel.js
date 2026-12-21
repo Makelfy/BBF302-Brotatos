@@ -10,6 +10,9 @@ for (const search of document.querySelectorAll('[data-filter]')) {
         || keys.some(k => k.value && row.dataset[k.dataset.key] !== k.value);
       if (!row.hidden) count++;
     }
+    if (list.id === 'events') {
+      document.getElementById('event-count').textContent = count + ' etkinlik';
+    }
     document.querySelector('[data-empty]').hidden = count > 0;
   };
   search.addEventListener('input', update);
@@ -20,7 +23,7 @@ for (const search of document.querySelectorAll('[data-filter]')) {
 const cart = document.querySelector('#cart');
 if (cart) {
   const quantities = [...document.querySelectorAll('[data-price]')];
-  const money = new Intl.NumberFormat('tr-TR', {style:'currency', currency:'TRY'});
+  const money = new Intl.NumberFormat('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2});
   function updateCart() {
     let total = 0, count = 0;
     const lines = document.querySelector('#lines');
@@ -32,10 +35,10 @@ if (cart) {
       total += amount;
       count += qty;
       const item = document.createElement('p');
-      item.textContent = field.dataset.name + ' × ' + qty + ' · ' + money.format(amount / 100);
+      item.textContent = field.dataset.name + ' × ' + qty + ' · ' + money.format(amount / 100) + ' ₺';
       lines.append(item);
     }
-    document.querySelector('#total').textContent = money.format(total / 100);
+    document.querySelector('#total').textContent = money.format(total / 100) + ' ₺';
     document.querySelector('#limit').textContent = count > 10 ? 'En fazla 10 bilet seçebilirsin.' : count + ' / 10 bilet seçildi';
     const submit = cart.querySelector('button');
     if (submit) submit.disabled = !count || count > 10 || quantities.some(q => !q.validity.valid);
@@ -152,3 +155,17 @@ try {
     }
   }
 } catch { /* Normal server navigation still works. */ }
+
+// Let keyboard users close the account menu without leaving the navigation.
+const accountMenu = document.querySelector('details.account');
+if (accountMenu) {
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && accountMenu.open) {
+      accountMenu.open = false;
+      accountMenu.querySelector('summary').focus();
+    }
+  });
+  document.addEventListener('click', event => {
+    if (!accountMenu.contains(event.target)) accountMenu.open = false;
+  });
+}

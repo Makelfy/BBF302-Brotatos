@@ -13,7 +13,7 @@
 <h2>Bugün ne yapmak istersin?</h2>
 <div class="event-grid">
 {% for label,photo in [('Konser','concert'),('Tiyatro','theatre'),('Atölye','workshop')] %}
-  <a class="panel event-card" href="{{ url_for('events.list_page', q=label) }}">
+  <a class="panel event-card" href="{{ url_for('events.list_page', category=label) }}">
     <img src="{{ url_for('static',filename='img/' ~ photo ~ '.jpg') }}" alt="">
     <div class="body"><h2>{{ label }} ↗</h2></div>
   </a>

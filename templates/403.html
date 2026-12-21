@@ -1,9 +1,0 @@
-{% extends "base.html" %}
-{% block title %}Erişim yok · yerel.{% endblock %}
-{% block content %}
-<section class="panel confirmation">
-  <p class="eyebrow">403 · Erişim yok</p>
-  <h1>Bu sayfaya erişim yetkin yok.</h1>
-  <a class="btn btn-primary" href="{{ url_for('events.list_page') }}">Etkinliklere dön</a>
-</section>
-{% endblock %}

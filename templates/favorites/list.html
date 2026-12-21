@@ -31,7 +31,7 @@
                 <div class="muted">{{ fav.category_name }} · {{ fav.venue_name }}, {{ fav.venue_district }}</div>
               </td>
               <td class="muted">{{ fav.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
-              <td>{{ "%.2f TL"|format(fav.min_price) if fav.min_price is not none else "—" }}</td>
+              <td>{{ money(fav.min_price) }}</td>
               <td>
                 <form method="post" action="{{ url_for('favorites.note_action', favorite_id=fav.favorite_id) }}" class="actions">
                   <input name="notes" type="text" maxlength="{{ notes_max_length }}" value="{{ fav.notes or '' }}" placeholder="Not ekle" aria-label="Not · {{ fav.event_title }}" />

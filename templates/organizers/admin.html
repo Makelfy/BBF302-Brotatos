@@ -49,6 +49,14 @@
 
   <div class="card workspace-card">
     <h2>Organizatör hesapları</h2>
+    {% if status_filter is defined %}
+    <div class="actions filter-summary" role="group" aria-label="Organizatörleri duruma göre filtrele">
+      {% for key, label in [(none,'Tümü'),('pending','Beklemede'),('verified','Onaylı'),('suspended','Askıda')] %}
+        <a class="btn{% if key == status_filter %} btn-dark{% endif %}" {% if key == status_filter %}aria-current="page"{% endif %}
+           href="{{ url_for('organizers.admin_queue_page',status=key) }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% if all_profiles %}
       <table>
         <thead>
@@ -90,7 +98,7 @@
         </tbody>
       </table>
     {% else %}
-      <p class="muted">Henüz organizatör yok.</p>
+      <p class="muted">Bu görünümde organizatör bulunamadı.</p>
     {% endif %}
   </div>
 {% endblock %}

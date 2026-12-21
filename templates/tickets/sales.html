@@ -9,7 +9,7 @@
 
   </div>
   <div class="stats">
-    {% for value,label in [(totals.events,'Etkinlik'),(totals.sold,'Satılan bilet'),(totals.revenue ~ ' ₺','Gelir')] %}
+    {% for value,label in [(totals.events,'Etkinlik'),(totals.sold,'Satılan bilet'),(money(totals.revenue),'Gelir')] %}
       <div class="stat"><strong>{{ value }}</strong><span>{{ label }}</span></div>
     {% endfor %}
   </div>
@@ -22,7 +22,7 @@
           <div class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</div>
         </div>
         <div style="text-align: right;">
-          <div><strong>{{ ev.sold }}</strong> / {{ ev.quota }} satıldı · <strong>{{ ev.revenue }}</strong> TL</div>
+          <div><strong>{{ ev.sold }}</strong> / {{ ev.quota }} satıldı · <strong>{{ money(ev.revenue) }}</strong></div>
           <div class="muted">
             Doluluk {{ ev.occupancy_pct if ev.occupancy_pct is not none else 0 }}%
             {% if ev.above_avg %}<span class="badge badge-verified">Ortalamanın üstünde</span>{% endif %}
@@ -46,10 +46,10 @@
           {% for c in ev.categories %}
             <tr>
               <td>{{ c.ticket_category }}</td>
-              <td>{{ c.price }} TL</td>
+              <td>{{ money(c.price) }}</td>
               <td>{{ c.sold }} / {{ c.quota }}</td>
               <td>{{ c.remaining }}</td>
-              <td>{{ c.revenue }} TL</td>
+              <td>{{ money(c.revenue) }}</td>
               <td class="muted">{{ c.checkin_pct ~ '%' if c.checkin_pct is not none else '—' }}</td>
             </tr>
           {% endfor %}

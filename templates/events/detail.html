@@ -18,12 +18,14 @@
       {% include "favorites/_button.html" %}
     </article>
     <h2>Bilet türleri</h2>
+    {% set sales = namespace(open=false) %}
     <div class="ticket-types">
       {% for tc in ticket_categories %}
       <section class="ticket-option panel">
         <div><h3>{{ tc.name }}</h3>
           <p class="muted">{{ tc.remaining }} / {{ tc.quota }} bilet · {{ tc.sales_start.strftime('%d.%m.%Y') }} – {{ tc.sales_end.strftime('%d.%m.%Y %H:%M') }}</p>
           {% if event.status == 'published' and tc.on_sale and tc.remaining > 0 %}
+          {% set sales.open = true %}
           <div class="qty">
             <button type="button" data-step="-1" aria-label="{{ tc.name }} azalt">−</button>
             <input form="cart" type="number" aria-label="{{ tc.name }} adet" data-name="{{ tc.name }}" data-price="{{ tc.price }}" name="qty_{{ tc.ticket_category_id }}" min="0" max="{{ [10,tc.remaining]|min }}" value="0">
@@ -31,7 +33,7 @@
           </div>
           {% else %}<span class="badge">{{ 'Tükendi' if tc.remaining <= 0 else 'Satışa kapalı' }}</span>{% endif %}
         </div>
-        <strong class="price">{{ tc.price }} ₺</strong>
+        <strong class="price">{{ money(tc.price) }}</strong>
       </section>
       {% else %}<p>Henüz bilet türü eklenmedi.</p>{% endfor %}
     </div>
@@ -41,20 +43,21 @@
     <strong>{{ event.title }}</strong><p>{{ event.start_datetime.strftime('%d.%m.%Y · %H:%M') }}</p>
     <form id="cart" method="post" action="{{ url_for('orders.buy_action',event_id=event.event_id) }}">
       <div id="lines"></div>
-      <h3>Genel toplam <output id="total">0 ₺</output></h3>
+      <h3>Genel toplam <output id="total">{{ money(0) }}</output></h3>
       <p id="limit" role="status">Sipariş başına en fazla 10 bilet.</p>
-      {% if event.status == 'published' and ticket_categories %}
+      {% if sales.open %}
         {% if current_user %}<button class="btn btn-primary wide">Rezervasyon oluştur</button><p>Ödemeyi sonraki adımda tamamlayabilirsin.</p>
         {% else %}<a class="btn btn-primary wide" href="{{ url_for('organizers.login_page',origin='event',item=event.event_id) }}">Bilet almak için giriş yap</a>
           <p class="auth-switch">Hesabın yok mu? <a href="{{ url_for('users.register_page',origin='event',item=event.event_id) }}">Üye ol</a></p>
           <p class="muted">Giriş yaptıktan sonra bilet adedini yeniden seç.</p>{% endif %}
-      {% endif %}
+      {% else %}<p role="status">Şu anda satışta bilet yok.</p>{% endif %}
     </form>
   </aside>
 </div>
 <div class="card">
       {% if can_manage %}
         <div class="actions">
+          <a href="{{ url_for('tickets.event_tickets_page', event_id=event.event_id) }}" class="btn btn-dark">Bilet türlerini yönet</a>
           {% if event.status in ('draft', 'published') %}
             <a href="{{ url_for('events.edit_page', event_id=event.event_id) }}" class="btn btn-secondary"><img class="icon" src="{{ url_for('static', filename='img/edit.svg') }}" alt="">Düzenle</a>
           {% endif %}
@@ -73,10 +76,6 @@
           </form>
         </div>
       {% endif %}
-
-    <p style="margin-top: 1rem;">
-      <a href="{{ url_for('tickets.event_tickets_page', event_id=event.event_id) }}" class="btn">Biletler</a>
-    </p>
 
     <p style="margin-top: 1rem;">
       <a href="{{ url_for('events.list_page') }}">&larr; Etkinliklere dön</a>
@@ -118,7 +117,7 @@
                 </td>
                 <td>{{ rel.category_name }}</td>
                 <td class="muted">{{ rel.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
-                <td>{{ "%.2f TL"|format(rel.min_price) if rel.min_price is not none else "—" }}</td>
+                <td>{{ money(rel.min_price) }}</td>
                 <td>
                   <span class="badge badge-used">
                     {{ rel.shared_buyers }} ortak alıcı

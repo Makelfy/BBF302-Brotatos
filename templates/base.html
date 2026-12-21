@@ -9,6 +9,12 @@
   <script defer src="{{ url_for('static', filename='yerel.js') }}"></script>
 </head>
 <body{% if current_user and request.endpoint in ('organizers.list_page','users.profile_page') %} data-resume data-event="{{ url_for('events.detail_page',event_id=0) }}" data-organizer="{{ url_for('organizers.detail_page',organizer_id=0) }}"{% endif %}>
+<a class="skip-link" href="#main-content">Ana içeriğe geç</a>
+{% macro money(amount) -%}
+  {%- if amount is defined and amount is not none -%}
+    {{ "{:,.2f}".format(amount)|replace(',', '_')|replace('.', ',')|replace('_', '.') }} ₺
+  {%- else -%}—{%- endif -%}
+{%- endmacro %}
 {% set auth_target = {} %}
 {% if not current_user %}
   {% if request.endpoint in ('organizers.login_page','users.register_page') and request.args.get('origin') in ['event','organizer'] and request.args.get('item')|int > 0 %}
@@ -31,7 +37,8 @@
 <header class="site-header container">
   <div class="topbar">
     <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static',filename='img/logo.svg') }}" alt="">yerel.</a>
-    <nav class="main-nav" aria-label="Keşfet">
+    <nav class="main-nav" aria-label="Primary" aria-labelledby="nav-label">
+      <span hidden id="nav-label">Keşfet</span>
       {{ nav('events.list_page','Etkinlikler') }}
       {{ nav('organizers.list_page','Organizatörler') }}
       {{ nav('organizers.top_page','Popüler') }}
@@ -69,7 +76,7 @@
   </nav>
   {% endif %}
 </header>
-<main class="page container" data-section="{{ request.blueprint or 'home' }}">
+<main id="main-content" tabindex="-1" class="page container" data-section="{{ request.blueprint or 'home' }}">
   {% for category,message in get_flashed_messages(with_categories=true) %}
     <div class="flash flash-{{ category }}" role="alert">{{ message }}</div>
   {% endfor %}
@@ -77,16 +84,6 @@
 </main>
 <footer class="container footer">
   <a href="{{ url_for('home') }}">yerel. · Brotatos</a>
-  {% if config.get('SHOW_DEMO_SWITCHER') and switchable_users %}
-  <details><summary>Demo görünümü</summary>
-    <form method="post" action="{{ url_for('organizers.switch_user') }}">
-      <select name="user_id" aria-label="Demo hesabı">
-        <option value="">Ziyaretçi</option>
-        {% for u in switchable_users %}<option value="{{ u.user_id }}" {% if current_user and current_user.user_id == u.user_id %}selected{% endif %}>{{ u.full_name }} · {{ u.role }}</option>{% endfor %}
-      </select><button>Değiştir</button>
-    </form>
-  </details>
-  {% endif %}
 </footer>
 </body>
 </html>

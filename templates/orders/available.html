@@ -45,7 +45,7 @@
                 {{ e.venue_name }}
                 <div class="muted">{{ e.district }}, {{ e.city }}</div>
               </td>
-              <td>{{ e.lowest_price }} TL</td>
+              <td>{{ money(e.lowest_price) }}</td>
               <td>{{ e.tickets_left }}</td>
             </tr>
           {% endfor %}

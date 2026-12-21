@@ -41,7 +41,7 @@
               </td>
               <td>{{ ev.category_name }}</td>
               <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
-              <td>{{ "%.2f TL"|format(ev.min_price) if ev.min_price is not none else "—" }}</td>
+              <td>{{ money(ev.min_price) }}</td>
               <td>
                 <a href="{{ url_for('organizers.detail_page', organizer_id=ev.organizer_id) }}">
                   {{ ev.organizer_name }}
@@ -55,7 +55,19 @@
                 {% else %}
                   <span class="badge badge-completed">Popüler</span>
                 {% endif %}
-                <div class="muted">{{ ev.reason }}</div>
+                <div class="muted">{% if ev.is_followed and (ev.in_bought_category or ev.in_favorited_category) %}
+                    Takip ettiğin organizatörden ilgilendiğin bir kategoride etkinlik.
+                  {% elif ev.is_followed %}
+                    Bu organizatörü takip ediyorsun.
+                  {% elif ev.in_bought_category and ev.in_favorited_category %}
+                    Bu kategoride hem biletlerin hem favorilerin var.
+                  {% elif ev.in_bought_category %}
+                    Daha önce bu kategoriden bilet aldın.
+                  {% elif ev.in_favorited_category %}
+                    Bu kategoride bir etkinliği favorilerine ekledin.
+                  {% else %}
+                    Yaklaşan popüler etkinlik.
+                  {% endif %}</div>
               </td>
             </tr>
           {% endfor %}

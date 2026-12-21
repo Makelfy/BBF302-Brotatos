@@ -41,7 +41,7 @@
     {% if profile.verified_at %}
       <p class="muted">
         Onay tarihi · {{ profile.verified_at.strftime('%Y-%m-%d %H:%M UTC') }}
-        {% if profile.verified_by_name %}by {{ profile.verified_by_name }}{% endif %}
+        {% if profile.verified_by_name %}· Onaylayan {{ profile.verified_by_name }}{% endif %}
       </p>
     {% endif %}
 
@@ -96,7 +96,7 @@
               </td>
               <td>{{ ev.category_name }}</td>
               <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
-              <td>{{ "%.2f TL"|format(ev.min_price) if ev.min_price is not none else "—" }}</td>
+              <td>{{ money(ev.min_price) }}</td>
             </tr>
           {% endfor %}
         </tbody>
