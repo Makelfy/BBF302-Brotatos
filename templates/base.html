@@ -30,6 +30,7 @@
           {% if current_user.role == 'admin' %}
             <a href="{{ url_for('organizers.admin_queue_page') }}">Admin Verification</a>
             <a href="{{ url_for('categories.admin_page') }}">Categories</a>
+            <a href="{{ url_for('admin_users.list_page') }}">Users</a>
           {% endif %}
         {% else %}
           <a href="{{ url_for('organizers.login_page') }}">Login</a>

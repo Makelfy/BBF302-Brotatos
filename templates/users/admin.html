@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Admin Users | Brotatos{% endblock %}
+
+{# Hidden fields that carry the current filters through every action form. #}
+{% macro keep_filters() %}
+  <input type="hidden" name="q" value="{{ filters.q }}" />
+  <input type="hidden" name="role_filter" value="{{ filters.role }}" />
+  <input type="hidden" name="status" value="{{ filters.status }}" />
+  <input type="hidden" name="page" value="{{ page }}" />
+{% endmacro %}
+
+{% block content %}
+  <div class="card">
+    <h1>Users</h1>
+    <p class="muted">
+      FR-15: list and search accounts, change roles, deactivate, reactivate or delete.
+      Users with orders or events are deactivated instead of deleted. You cannot act on your own account,
+      and the organizer role needs a verified organizer profile.
+    </p>
+    <p>
+      <strong>{{ summary.total }}</strong> users ·
+      <strong>{{ summary.active }}</strong> active ·
+      <strong>{{ summary.orders }}</strong> orders
+    </p>
+
+    <form method="get" action="{{ url_for('admin_users.list_page') }}" class="actions">
+      <label for="q" style="margin: 0;">Search</label>
+      <input id="q" name="q" type="search" maxlength="100" value="{{ filters.q }}" placeholder="Name or e-mail" />
+      <label for="role" style="margin: 0;">Role</label>
+      <select id="role" name="role">
+        <option value="">All roles</option>
+        {% for r in roles %}
+          <option value="{{ r }}" {% if filters.role == r %}selected{% endif %}>{{ r }}</option>
+        {% endfor %}
+      </select>
+      <label for="status" style="margin: 0;">Status</label>
+      <select id="status" name="status">
+        <option value="">All</option>
+        <option value="active" {% if filters.status == 'active' %}selected{% endif %}>active</option>
+        <option value="inactive" {% if filters.status == 'inactive' %}selected{% endif %}>inactive</option>
+      </select>
+      <button type="submit" class="btn-secondary">Filter</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <p class="muted">{{ total }} user(s) found · page {{ page }} of {{ page_count }}</p>
+    {% if users %}
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>E-mail</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Orders</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td>
+                <strong>{{ u.full_name }}</strong>{% if u.user_id == me_id %} (you){% endif %}
+                {% if u.organizer_status %}
+                  <div><span class="badge badge-{{ u.organizer_status }}">organizer profile: {{ u.organizer_status }}</span></div>
+                {% endif %}
+              </td>
+              <td>{{ u.email }}</td>
+              <td>{{ u.role }}</td>
+              <td>{{ 'active' if u.is_active else 'inactive' }}</td>
+              <td>{{ u.order_count }}</td>
+              <td>
+                {% if u.user_id == me_id %}
+                  <span class="muted">your account</span>
+                {% else %}
+                  <div class="actions">
+                    <form method="post" action="{{ url_for('admin_users.role_action', user_id=u.user_id) }}" style="margin: 0;">
+                      {{ keep_filters() }}
+                      <select name="role" aria-label="Role of {{ u.full_name }}">
+                        {% for r in roles %}
+                          <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
+                        {% endfor %}
+                      </select>
+                      <button type="submit" class="btn-secondary">Change role</button>
+                    </form>
+                    {% if u.is_active %}
+                      <form method="post" action="{{ url_for('admin_users.deactivate_action', user_id=u.user_id) }}" style="margin: 0;">
+                        {{ keep_filters() }}
+                        <button type="submit" class="btn-secondary">Deactivate</button>
+                      </form>
+                    {% else %}
+                      <form method="post" action="{{ url_for('admin_users.activate_action', user_id=u.user_id) }}" style="margin: 0;">
+                        {{ keep_filters() }}
+                        <button type="submit" class="btn-secondary">Activate</button>
+                      </form>
+                    {% endif %}
+                    {% if u.role != 'admin' %}
+                      <form method="post" action="{{ url_for('admin_users.delete_action', user_id=u.user_id) }}" style="margin: 0;"
+                            onsubmit="return confirm('Delete this user? Users with orders or events are deactivated instead.');">
+                        {{ keep_filters() }}
+                        <button type="submit" class="btn-danger">Delete</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% if page_count > 1 %}
+        <div class="actions" style="margin-top: 1rem;">
+          {% set base_args = {'q': filters.q, 'role': filters.role, 'status': filters.status} %}
+          {% if page > 1 %}
+            <a class="btn btn-secondary" href="{{ url_for('admin_users.list_page', page=page - 1, **base_args) }}">Previous</a>
+          {% endif %}
+          {% if page < page_count %}
+            <a class="btn btn-secondary" href="{{ url_for('admin_users.list_page', page=page + 1, **base_args) }}">Next</a>
+          {% endif %}
+        </div>
+      {% endif %}
+    {% else %}
+      <p class="muted">No users match these filters.</p>
+    {% endif %}
+  </div>
+{% endblock %}
