@@ -4,7 +4,7 @@
 {# 409: a database rule refused the change, 500: unexpected error #}
 {% set failed = code in (409, 500) %}
 {% set heading = 'Formun süresi dolmuş' if expired else 'Gönderdiğin bilgi geçersiz' if invalid else title if failed else 'Bu sayfaya erişim yetkin yok' if denied else 'Aradığın sayfa bulunamadı' %}
-{% block title %}{{ code }} · {{ heading }} | yerel.{% endblock %}
+{% block title %}{{ code }} · {{ heading }} | Brotatos{% endblock %}
 {% block content %}
 <section class="panel error-state" role="alert" data-error-title="{{ title }}">
   <span class="badge">{{ code }}</span>

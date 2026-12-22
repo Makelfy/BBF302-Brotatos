@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Günlük satışlar · {{ event.title }} · yerel.{% endblock %}
+{% block title %}Günlük satışlar · {{ event.title }} · Brotatos{% endblock %}
 
 {% block content %}
 <p class="breadcrumb">Bilet yönetimi</p>
@@ -36,7 +36,7 @@
           {% endfor %}
         </tbody>
         <tfoot>
-          {# yerel.js labels only the tbody cells for the phone layout, so the labels are written here. #}
+          {# brotatos.js labels only the tbody cells for the phone layout, so the labels are written here. #}
           <tr>
             <th scope="row">Toplam</th>
             <td data-label="Sipariş"><strong>{{ totals.orders }}</strong></td>

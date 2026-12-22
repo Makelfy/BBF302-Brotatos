@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_photo.html" import photo %}
-{% block title %}Etkinlikler · yerel.{% endblock %}
+{% block title %}Etkinlikler · Brotatos{% endblock %}
 {% block content %}
 <div class="page-heading"><h1>Etkinlikler</h1>
 {% if current_user and current_user.role in ('organizer','admin') %}<a class="btn btn-primary" href="{{ url_for('events.create_page') }}">+ Etkinlik ekle</a>{% endif %}</div>

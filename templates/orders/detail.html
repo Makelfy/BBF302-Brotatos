@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Sipariş #{{ order.order_id }} | yerel.{% endblock %}
+{% block title %}Sipariş #{{ order.order_id }} | Brotatos{% endblock %}
 
 {% block content %}
   {% if order.status == 'paid' %}<section class="panel confirmation"><h2>Ödemen onaylandı.</h2><p>{{ order.event_title }} için biletlerin hazır.</p></section>{% endif %}

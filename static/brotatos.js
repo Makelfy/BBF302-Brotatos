@@ -133,7 +133,7 @@ for (const confirm of document.querySelectorAll('input[name=confirm_password]'))
 
 // Store only a public detail ID, never form values or a redirect URL.
 const authForm = document.querySelector('[data-auth]');
-const resumeKey = 'yerel.return';
+const resumeKey = 'brotatos.return';
 if (authForm) authForm.addEventListener('submit', () => {
   try {
     sessionStorage.removeItem(resumeKey);
