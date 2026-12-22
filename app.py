@@ -31,6 +31,8 @@ if not _secret_key:
 app.secret_key = _secret_key
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# Set to 1 where the site runs over HTTPS (the browser then never sends the cookie over HTTP).
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "") == "1"
 
 app.register_blueprint(organizers_bp)
 app.register_blueprint(users_bp)

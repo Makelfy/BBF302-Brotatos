@@ -22,7 +22,7 @@
       <input id="phone" autocomplete="tel" name="phone" type="tel" maxlength="20" placeholder="+905551234567" value="{{ form.get('phone', '') }}" />
 
       <label for="password">Şifre</label>
-      <input id="password" autocomplete="new-password" name="password" type="password" required />
+      <input id="password" autocomplete="new-password" name="password" type="password" minlength="8" title="En az 8 karakter yaz." required />
 
       <label for="confirm_password">Şifreyi doğrula</label>
       <input id="confirm_password" autocomplete="new-password" name="confirm_password" type="password" required />

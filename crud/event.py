@@ -13,7 +13,7 @@ Complex queries (Milestone 2/3, section 9):
 Ownership: CRUD functions take `organizer_id`. An organizer passes their own user_id,
 so they can only touch their own events. An admin passes None to act on any event.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 
 from psycopg import errors
 from psycopg.rows import dict_row
@@ -47,7 +47,13 @@ VERIFIED_OWNER_FILTER = f"(%(organizer_id)s::int IS NULL OR (e.organizer_id = %(
 
 
 class EventUpdateError(Exception):
-    """Raised when an event edit would violate cross-table venue or ticket rules."""
+    """Raised when an event edit would violate cross-table venue or ticket rules,
+    or when a new start time is not in the future."""
+
+
+def _check_new_start(start_datetime: datetime) -> None:
+    if start_datetime <= datetime.now(timezone.utc):
+        raise EventUpdateError("Başlangıç gelecekte bir tarih olmalı.")
 
 
 VENUE_TAKEN = "Bu mekânda aynı saatlerde yayında olan başka bir etkinlik var. Tarihi veya mekânı değiştir."
@@ -60,7 +66,9 @@ def create_event(organizer_id: int, venue_id: int, category_id: int, title: str,
     """Insert an event with status 'draft'. The organizer must have a verified
     profile; venue and category must be existing rows (FK). end > start is
     enforced by CHECK. Returns the new event_id, or None if the organizer is
-    not verified. (An admin creating an event passes the organizer's id.)"""
+    not verified. (An admin creating an event passes the organizer's id.)
+    Raises EventUpdateError if the start is not in the future."""
+    _check_new_start(start_datetime)
     sql = """
         INSERT INTO event (organizer_id, venue_id, category_id, title, description,
                            start_datetime, end_datetime)
@@ -133,10 +141,12 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
     Locks the event row (FOR UPDATE, matching ticket_category and buy_tickets) and
     verifies cross-table ticket invariants before updating:
       - the chosen venue's capacity is at least the event's total ticket quota,
-      - the new start_datetime is not earlier than any ticket category's sales_end.
+      - the new start_datetime is not earlier than any ticket category's sales_end,
+      - a changed start_datetime is in the future.
 
-    Completed and cancelled events cannot be edited, and a suspended organizer
-    cannot edit their events (returns False).
+    Completed and cancelled events cannot be edited (nor a published one that has
+    ended but is not marked 'completed' yet), and a suspended organizer cannot edit
+    their events (returns False). Once an event has started, its start and venue stay.
     Raises EventUpdateError if a cross-table venue/ticket rule would be violated,
     or if a published event would overlap another one at the same venue
     (exclusion constraint event_venue_no_overlap).
@@ -151,17 +161,23 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
         # Lock event row first (same lock order as ticket_category and buy_tickets).
         cur.execute(
             f"""
-            SELECT e.event_id
+            SELECT e.event_id, e.venue_id, e.start_datetime,
+                   (e.status = 'published' AND e.start_datetime <= now()) AS running
             FROM event e
             WHERE e.event_id = %(event_id)s
               AND {VERIFIED_OWNER_FILTER}
-              AND e.status IN ('draft', 'published')
+              AND (e.status = 'draft' OR (e.status = 'published' AND e.end_datetime > now()))
             FOR UPDATE
             """,
             {"event_id": event_id, "organizer_id": organizer_id},
         )
-        if cur.fetchone() is None:
+        current = cur.fetchone()
+        if current is None:
             return False
+        if current["running"] and (start_datetime != current["start_datetime"] or venue_id != current["venue_id"]):
+            raise EventUpdateError("Etkinlik başladı; başlangıç zamanı ve mekân artık değiştirilemez.")
+        if start_datetime != current["start_datetime"]:
+            _check_new_start(start_datetime)
 
         cur.execute(
             "SELECT capacity FROM venue WHERE venue_id = %(venue_id)s FOR SHARE",
@@ -275,7 +291,8 @@ def delete_event(event_id: int, organizer_id: int | None) -> bool:
     """Delete an event only if no ticket has been sold for it (NOT EXISTS check).
     Its ticket categories are removed by ON DELETE CASCADE.
     Returns False if the event does not exist, is not owned (or the organizer is
-    not verified), or has tickets."""
+    not verified), or has tickets (also when one is bought at the same moment: then
+    ON DELETE RESTRICT on ticket.ticket_category_id stops the delete)."""
     sql = f"""
         DELETE FROM event e
         WHERE e.event_id = %(event_id)s
@@ -288,9 +305,12 @@ def delete_event(event_id: int, organizer_id: int | None) -> bool:
           )
         RETURNING e.event_id
     """
-    with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(sql, {"event_id": event_id, "organizer_id": organizer_id})
-        return cur.fetchone() is not None
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(sql, {"event_id": event_id, "organizer_id": organizer_id})
+            return cur.fetchone() is not None
+    except (errors.ForeignKeyViolation, errors.RestrictViolation):
+        return False
 
 
 # ---------------------------------------------------------------- Q-01 -------
