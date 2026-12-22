@@ -22,7 +22,7 @@
         <div>
           <a href="{{ url_for('events.detail_page', event_id=ev.event_id) }}"><strong>{{ ev.title }}</strong></a>
           <span class="badge badge-{{ ev.status }}">{{ status_labels.get(ev.status, ev.status) }}</span>
-          <div class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</div>
+          <div class="muted">{{ ev.start_datetime.strftime('%d.%m.%Y %H:%M') }}</div>
         </div>
         <div style="text-align: right;">
           <div><strong>{{ ev.sold }}</strong> / {{ ev.quota }} satıldı · <strong>{{ money(ev.revenue) }}</strong></div>

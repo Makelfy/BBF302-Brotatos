@@ -27,7 +27,7 @@
                 {% if org.bio %}<div class="muted">{{ org.bio }}</div>{% endif %}
               </td>
               <td>{{ follower_counts.get(org.organizer_id, 0) }}</td>
-              <td class="muted">{{ org.followed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td class="muted">{{ org.followed_at.strftime('%d.%m.%Y %H:%M') }}</td>
               <td>
                 <form method="post" action="{{ url_for('organizers.unfollow_action', organizer_id=org.organizer_id) }}">{{ csrf_field() }}
                   <button type="submit" class="btn-secondary">Takibi bırak</button>

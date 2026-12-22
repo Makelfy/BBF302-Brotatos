@@ -7,7 +7,7 @@
     <h1 style="margin: 0 0 0.35rem 0;">Katılımcılar · {{ summary.title }}</h1>
     <span class="badge badge-{{ summary.status }}">{{ status_labels.get(summary.status, summary.status) }}</span>
     <span class="muted" style="margin-left: 0.5rem;">
-      {{ summary.venue_name }} · {{ local(summary.start_datetime).strftime('%Y-%m-%d %H:%M') }}
+      {{ summary.venue_name }} · {{ local(summary.start_datetime).strftime('%d.%m.%Y %H:%M') }}
       – {{ local(summary.end_datetime).strftime('%H:%M') }} (UTC+3)
     </span>
 
@@ -34,7 +34,7 @@
       </form>
     {% else %}
       <p class="muted">
-        Giriş kapalı. Açılış {{ local(summary.checkin_opens_at).strftime('%Y-%m-%d %H:%M') }}
+        Giriş kapalı. Açılış {{ local(summary.checkin_opens_at).strftime('%d.%m.%Y %H:%M') }}
         (etkinlikten 3 saat önce). Giriş, etkinlik bitince kapanır. Etkinlik yayında olmalı.
       </p>
     {% endif %}
@@ -77,7 +77,7 @@
               <td>
                 {% if a.status == 'used' %}
                   <span class="badge badge-published">Giriş yaptı</span>
-                  <div class="muted">{{ local(a.checked_in_at).strftime('%Y-%m-%d %H:%M') }}</div>
+                  <div class="muted">{{ local(a.checked_in_at).strftime('%d.%m.%Y %H:%M') }}</div>
                 {% else %}
                   <span class="muted">Bekleniyor</span>
                 {% endif %}

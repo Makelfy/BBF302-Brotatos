@@ -88,6 +88,12 @@ def get_venue(venue_id: int) -> dict | None:
         return cur.fetchone()
 
 
+def _folded(text: str) -> str:
+    """SQL that ignores letter case with Turkish rules, as in the index venue_name_city_lower_uq
+    ("istanbul", "İSTANBUL" and "Istanbul" are the same)."""
+    return f"""lower(translate({text}, 'Iİı', 'iii') COLLATE "tr-TR-x-icu")"""
+
+
 def list_venues(city: str | None = None, search: str | None = None,
                 created_by: int | None = None, limit: int | None = 50, offset: int = 0) -> list[dict]:
     """Venue list (event form dropdown, 'my venues', admin venue list).
@@ -99,11 +105,11 @@ def list_venues(city: str | None = None, search: str | None = None,
         FROM venue v
         LEFT JOIN users u ON u.user_id  = v.created_by
         LEFT JOIN event e ON e.venue_id = v.venue_id
-        WHERE (%(city)s::varchar IS NULL OR v.city = %(city)s)
+        WHERE (%(city)s::varchar IS NULL OR {_folded("v.city")} = {_folded("%(city)s::varchar")})
           AND (%(created_by)s::int IS NULL OR v.created_by = %(created_by)s)
           AND (%(search)s::varchar IS NULL
-               OR v.name ILIKE '%%' || %(search)s || '%%'
-               OR v.district ILIKE '%%' || %(search)s || '%%')
+               OR {_folded("v.name")} LIKE '%%' || {_folded("%(search)s::varchar")} || '%%'
+               OR {_folded("v.district")} LIKE '%%' || {_folded("%(search)s::varchar")} || '%%')
         GROUP BY v.venue_id, u.full_name
         ORDER BY v.city, v.name
         LIMIT %(limit)s OFFSET %(offset)s

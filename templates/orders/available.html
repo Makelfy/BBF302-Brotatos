@@ -7,7 +7,7 @@
     <h1 style="margin: 0 0 0.25rem 0;">Bilet bul</h1>
     <p class="muted">Satışta olan etkinlikleri kelime, kategori, tarih, fiyat, şehir ve ilçeye göre filtrele.</p>
 
-    <form method="get" action="{{ url_for('orders.available_page') }}" class="actions" style="margin-top: 1rem;">
+    <form method="get" action="{{ url_for('orders.available_page') }}" class="actions" style="margin-top: 1rem; align-items: end;">
       <select name="city" aria-label="Şehir" style="max-width: 12rem;">
         <option value="">Tüm şehirler</option>
         {% for c in cities %}
@@ -53,7 +53,7 @@
                 <a href="{{ url_for('events.detail_page', event_id=e.event_id) }}"><strong>{{ e.title }}</strong></a>
                 <div class="muted">{{ e.category_name }}</div>
               </td>
-              <td>{{ e.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>{{ e.start_datetime.strftime('%d.%m.%Y %H:%M') }}</td>
               <td>
                 {{ e.venue_name }}
                 <div class="muted">{{ e.district }}, {{ e.city }}</div>

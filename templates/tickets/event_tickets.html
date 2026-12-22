@@ -7,7 +7,7 @@
     <h1 style="margin: 0 0 0.35rem 0;">Biletler · {{ event.title }}</h1>
     <span class="badge badge-{{ event.status }}">{{ status_labels.get(event.status, event.status) }}</span>
     <span class="muted" style="margin-left: 0.5rem;">
-      {{ event.venue_name }} · {{ event.start_datetime.strftime('%Y-%m-%d %H:%M') }}
+      {{ event.venue_name }} · {{ event.start_datetime.strftime('%d.%m.%Y %H:%M') }}
     </span>
 
     {% if categories %}
@@ -34,7 +34,7 @@
                 {% if c.remaining > 0 %}{{ c.remaining }}{% else %}<span class="badge badge-cancelled">Tükendi</span>{% endif %}
               </td>
               <td class="muted">
-                {{ c.sales_start.strftime('%Y-%m-%d %H:%M') }} → {{ c.sales_end.strftime('%Y-%m-%d %H:%M') }}
+                {{ c.sales_start.strftime('%d.%m.%Y %H:%M') }} → {{ c.sales_end.strftime('%d.%m.%Y %H:%M') }}
                 {% if c.on_sale %}<span class="badge badge-published">Satışta</span>{% endif %}
               </td>
               {% if can_manage and is_editable %}
@@ -108,7 +108,7 @@
         <div style="margin-top: 1rem;" class="actions">
           <button type="submit">{{ "Değişiklikleri kaydet" if edit_category else "Bilet türü ekle" }}</button>
           {% if edit_category %}
-            <a href="{{ url_for('tickets.event_tickets_page', event_id=event.event_id) }}" class="btn btn-secondary">İptal et</a>
+            <a href="{{ url_for('tickets.event_tickets_page', event_id=event.event_id) }}" class="btn btn-secondary">Vazgeç</a>
           {% endif %}
         </div>
       </form>
