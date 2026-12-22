@@ -4,7 +4,7 @@ Measured on 22 December 2026 with a local PostgreSQL 17 database filled by `pyth
 
 ## NFR-05: test coverage
 
-`uv run pytest --cov`: **90 tests passed, 92% coverage** (statements and branches of
+`uv run pytest --cov`: **121 tests passed, 92% coverage** (statements and branches of
 `app.py`, `db.py`, `crud/` and `routes/`). The run fails below 80%.
 
 | File | Coverage |
@@ -12,7 +12,7 @@ Measured on 22 December 2026 with a local PostgreSQL 17 database filled by `pyth
 | app.py | 86% |
 | crud/admin_users.py | 97% |
 | crud/attendee.py | 97% |
-| crud/category.py | 88% |
+| crud/category.py | 96% |
 | crud/event.py | 100% |
 | crud/favorite.py | 95% |
 | crud/follow.py | 96% |

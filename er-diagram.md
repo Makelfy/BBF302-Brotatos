@@ -24,6 +24,7 @@ The complete data model: 10 tables, 2 per team member.
 erDiagram
     users ||--o| organizer_profile : "has"
     users |o--o{ organizer_profile : "verifies (admin)"
+    users |o--o{ organizer_profile : "rejects (admin)"
     users |o--o{ venue             : "creates"
     users ||--o{ ticket_order      : "places"
     users ||--o{ follow            : "follows"
@@ -139,6 +140,7 @@ Notation: crow's foot. `||` exactly one, `|o` zero or one, `o{` zero or many, `|
 | ----------------- | ------------ | ----------------- | ----------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | users             | has          | organizer_profile | 1 : 0..1    | Optional for users, mandatory for organizer_profile                              | `organizer_profile.organizer_id` (PK and FK) → users, CASCADE |
 | users (admin)     | verifies     | organizer_profile | 0..1 : N    | Optional on both sides (unset while pending)                                     | `organizer_profile.verified_by` → users, SET NULL             |
+| users (admin)     | rejects      | organizer_profile | 0..1 : N    | Optional on both sides (set when an application is rejected)                     | `organizer_profile.rejected_by` → users, SET NULL             |
 | users             | creates      | venue             | 0..1 : N    | Optional; the creator may later be deleted                                       | `venue.created_by` → users, SET NULL                          |
 | organizer_profile | publishes    | event             | 1 : N       | Mandatory for event                                                              | `event.organizer_id` → organizer_profile, RESTRICT            |
 | venue             | hosts        | event             | 1 : N       | Mandatory for event                                                              | `event.venue_id` → venue, RESTRICT                            |
