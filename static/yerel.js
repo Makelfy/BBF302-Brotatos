@@ -62,7 +62,7 @@ for (const button of document.querySelectorAll('[data-copy]')) {
     } catch { window.prompt('Bilet kodunu kopyala',button.dataset.copy); }
   });
 }
-for (const form of document.querySelectorAll('form[action$="/delete"], form[action$="/cancel"], form[action$="/refund"], form[action$="/suspend"], form[action$="/withdraw"]')) {
+for (const form of document.querySelectorAll('form[action$="/delete"], form[action$="/cancel"], form[action$="/refund"], form[action$="/suspend"], form[action$="/reject"], form[action$="/withdraw"]')) {
   if (!form.closest('.account-action') && !form.hasAttribute('onsubmit')) form.addEventListener('submit', e => {
     const action = e.submitter?.textContent.trim() || 'Onayla';
     if (!window.confirm(action + ' işlemini onaylıyor musun?')) e.preventDefault();

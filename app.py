@@ -8,6 +8,7 @@ load_dotenv()
 from crud.event import complete_ended_events
 from crud.users import get_user
 from db import get_connection
+from routes._csrf import init_csrf
 from routes.admin_users import admin_users_bp
 from routes.categories import categories_bp
 from routes.events import events_bp
@@ -56,6 +57,9 @@ def load_current_user() -> None:
                 session.pop("user_id", None)
     except Exception:
         pass
+
+
+init_csrf(app)  # after load_current_user, so the 403 page shows the signed-in header
 
 
 @app.context_processor

@@ -11,7 +11,7 @@
     <h1>Giriş yap</h1>
     <p class="muted">Biletlerine ve favorilerine ulaşmak için hesabına giriş yap.</p>
 
-    <form data-auth data-kind="{{ auth_target.get('origin','') }}" data-id="{{ auth_target.get('item','') }}" method="post" action="{{ url_for('organizers.login_page',**auth_target) }}">
+    <form data-auth data-kind="{{ auth_target.get('origin','') }}" data-id="{{ auth_target.get('item','') }}" method="post" action="{{ url_for('organizers.login_page',**auth_target) }}">{{ csrf_field() }}
       <label for="email">E-posta</label>
       <input id="email" autocomplete="username" name="email" type="email" required maxlength="255" placeholder="ornek@eposta.com" value="{{ request.form.get('email','') }}"  />
 

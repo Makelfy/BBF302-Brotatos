@@ -8,3 +8,18 @@ dependencies = [
     "psycopg[binary]>=3.2.0",
     "python-dotenv>=1.0.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+]
+
+# NFR-05: `uv run pytest --cov` measures the application code and fails below 80%.
+[tool.coverage.run]
+source = ["app", "db", "crud", "routes"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

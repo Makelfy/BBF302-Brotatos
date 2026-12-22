@@ -14,7 +14,7 @@
 {% macro action(u, op, label) %}
 <details class="account-action">
   <summary class="btn {{ 'btn-danger' if op == 'delete' }}" aria-label="{{ u.full_name }} · {{ label }}">{{ label }}</summary>
-  <form method="post" action="{{ url_for('admin_users.' ~ op ~ '_action', user_id=u.user_id) }}">
+  <form method="post" action="{{ url_for('admin_users.' ~ op ~ '_action', user_id=u.user_id) }}">{{ csrf_field() }}
     {{ keep_filters() }}
     <h2>{{ 'Kullanıcıyı düzenle' if op == 'role' else label }}</h2>
     <p><strong>{{ u.full_name }}</strong><br>{{ u.email }}</p>
@@ -28,6 +28,9 @@
       </label>
       {% if u.organizer_status != 'verified' %}
       <p><strong>Profil doğrulaması gerekli</strong><br>Organizatör rolü için önce profili onayla. <a href="{{ url_for('organizers.admin_queue_page') }}">Başvuruları incele</a></p>
+      {% endif %}
+      {% if u.organizer_status == 'verified' %}
+      <p>Rolü Katılımcı yaparsan organizatör profili askıya alınır ve etkinliklerinin bilet satışı durur.</p>
       {% endif %}
     {% elif op == 'deactivate' %}
       <p>Hesaba erişim kapanacak. Siparişler ve etkinlikler korunacak. Hesabı daha sonra etkinleştirebilirsin.</p>

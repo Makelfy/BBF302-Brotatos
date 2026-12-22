@@ -8,7 +8,7 @@
       <h1>Organizatör başvurusu</h1>
       <p class="muted">Etkinliklerini yayınlamak için profil bilgilerini gönder.</p>
 
-      <form method="post" action="{{ url_for('organizers.apply_action') }}">
+      <form method="post" action="{{ url_for('organizers.apply_action') }}">{{ csrf_field() }}
         <label for="display_name">Görünen ad *</label>
         <input id="display_name" name="display_name" type="text" maxlength="100" required />
 
@@ -43,7 +43,15 @@
         {% endif %}
       </p>
 
-      <form method="post" action="{{ url_for('organizers.edit_own_action') }}">
+      {% if profile.status == 'rejected' %}
+        <p>Başvurun {{ profile.rejected_at.strftime('%d.%m.%Y') }} tarihinde reddedildi.
+          {% if profile.rejection_reason %}<strong>Neden:</strong> {{ profile.rejection_reason }}{% endif %}</p>
+      {% elif profile.status == 'suspended' %}
+        <p>Profilin askıda. Etkinliklerini düzenleyemez veya yayınlayamazsın ve bilet satışların durduruldu.
+          Etkinlik iptali ve kapıda bilet kontrolü açık.</p>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('organizers.edit_own_action') }}">{{ csrf_field() }}
         <label for="display_name">Görünen ad *</label>
         <input id="display_name" name="display_name" type="text" maxlength="100" value="{{ profile.display_name }}" required />
 
@@ -63,7 +71,7 @@
 
       {% if profile.status == 'pending' %}
         <hr style="margin: 1.5rem 0; border: 0; border-top: 1px solid #e2e8f0;" />
-        <form method="post" action="{{ url_for('organizers.withdraw_action') }}">
+        <form method="post" action="{{ url_for('organizers.withdraw_action') }}">{{ csrf_field() }}
           <p class="muted">Başvurun inceleniyor. Onaylanmadan önce geri çekebilirsin.</p>
           <button type="submit" class="btn-danger">Başvuruyu geri çek</button>
         </form>

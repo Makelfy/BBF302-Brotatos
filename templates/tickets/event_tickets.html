@@ -42,7 +42,7 @@
                   <div class="actions">
                     <a href="{{ url_for('tickets.edit_page', event_id=event.event_id, ticket_category_id=c.ticket_category_id) }}" class="btn btn-secondary">Düzenle</a>
                     {% if c.sold == 0 %}
-                      <form method="post" action="{{ url_for('tickets.delete_action', event_id=event.event_id, ticket_category_id=c.ticket_category_id) }}" style="margin: 0;">
+                      <form method="post" action="{{ url_for('tickets.delete_action', event_id=event.event_id, ticket_category_id=c.ticket_category_id) }}" style="margin: 0;">{{ csrf_field() }}
                         <button type="submit" class="btn-danger">Sil</button>
                       </form>
                     {% endif %}
@@ -83,7 +83,7 @@
         Fiyat negatif olamaz. Kota en az 1 olmalı. Satış, etkinlik başlamadan önce bitmeli.
         {% if edit_category %}En az {{ edit_category.sold }} bilet satıldığı için kota bu sayının altına düşemez.{% endif %}
       </p>
-      <form method="post" action="{{ url_for('tickets.edit_page', event_id=event.event_id, ticket_category_id=edit_category.ticket_category_id) if edit_category else url_for('tickets.create_action', event_id=event.event_id) }}">
+      <form method="post" action="{{ url_for('tickets.edit_page', event_id=event.event_id, ticket_category_id=edit_category.ticket_category_id) if edit_category else url_for('tickets.create_action', event_id=event.event_id) }}">{{ csrf_field() }}
         <label for="name">Ad *</label>
         <input id="name" name="name" type="text" maxlength="50" required list="tier-names" value="{{ form.get('name', '') }}" />
         <datalist id="tier-names">
