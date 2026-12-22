@@ -18,6 +18,7 @@ for (const search of document.querySelectorAll('[data-filter]')) {
   search.addEventListener('input', update);
   keys.forEach(k => k.addEventListener('change', update));
   update();
+  addEventListener('pageshow', update);  // the back button keeps the typed text
 }
 
 const cart = document.querySelector('#cart');
@@ -65,7 +66,10 @@ for (const button of document.querySelectorAll('[data-copy]')) {
 for (const form of document.querySelectorAll('form[action$="/delete"], form[action$="/cancel"], form[action$="/refund"], form[action$="/suspend"], form[action$="/reject"], form[action$="/withdraw"]')) {
   if (!form.closest('.account-action') && !form.hasAttribute('onsubmit')) form.addEventListener('submit', e => {
     const action = e.submitter?.textContent.trim() || 'Onayla';
-    if (!window.confirm(action + ' işlemini onaylıyor musun?')) e.preventDefault();
+    const question = form.action.endsWith('/cancel')
+      ? 'Etkinlik iptal edilecek ve ödenmiş siparişler iade edilecek. Onaylıyor musun?'
+      : action + ' işlemini onaylıyor musun?';
+    if (!window.confirm(question)) e.preventDefault();
   });
 }
 // Preserve column headings in the stacked mobile layout.

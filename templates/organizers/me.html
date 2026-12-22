@@ -48,7 +48,7 @@
           {% if profile.rejection_reason %}<strong>Neden:</strong> {{ profile.rejection_reason }}{% endif %}</p>
       {% elif profile.status == 'suspended' %}
         <p>Profilin askıda. Etkinliklerini düzenleyemez veya yayınlayamazsın ve bilet satışların durduruldu.
-          Etkinlik iptali ve kapıda bilet kontrolü açık.</p>
+          {% if current_user.role in ('organizer', 'admin') %}Etkinlik iptali ve kapıda bilet kontrolü açık.{% endif %}</p>
       {% endif %}
 
       <form method="post" action="{{ url_for('organizers.edit_own_action') }}">{{ csrf_field() }}

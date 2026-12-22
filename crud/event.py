@@ -211,7 +211,7 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
         if tier_stats["starts_before_sales_end"]:
             raise EventUpdateError(
                 "Etkinlik, son bilet satışı bitmeden başlayamaz "
-                f"({max_sales_end.strftime('%Y-%m-%d %H:%M %Z')})."
+                f"({max_sales_end.strftime('%d.%m.%Y %H:%M')})."
             )
 
         try:

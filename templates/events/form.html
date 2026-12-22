@@ -54,7 +54,7 @@
 
       <div style="margin-top: 1rem;" class="actions">
         <button type="submit">{{ "Değişiklikleri kaydet" if mode == "edit" else "Taslak kaydet" }}</button>
-        <a href="{{ url_for('events.detail_page', event_id=event.event_id) if mode == 'edit' else url_for('events.manage_page') }}" class="btn btn-secondary">İptal et</a>
+        <a href="{{ url_for('events.detail_page', event_id=event.event_id) if mode == 'edit' else url_for('events.manage_page') }}" class="btn btn-secondary">Vazgeç</a>
       </div>
     </form>
   </div>
