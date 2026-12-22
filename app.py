@@ -57,7 +57,8 @@ def load_current_user() -> None:
             else:
                 session.pop("user_id", None)
     except Exception:
-        pass
+        # The visitor continues as a guest; the reason goes to the log.
+        app.logger.exception("Could not load the current user")
 
 
 init_csrf(app)  # after load_current_user, so the 403 page shows the signed-in header
@@ -95,16 +96,15 @@ def inject_user_context() -> dict:
 @app.route("/")
 def home():
     db_status = None
-    db_error = None
     try:
         with get_connection() as conn, conn.cursor() as cur:
             cur.execute("SELECT current_database(), version()")
             db_name, pg_version = cur.fetchone()
             db_status = f"{db_name} ({pg_version.split(',')[0]})"
-    except Exception as exc:
-        db_error = str(exc)
+    except Exception:
+        app.logger.exception("Database check of the home page failed")
 
-    return render_template("home.html", db_status=db_status, db_error=db_error)
+    return render_template("home.html", db_status=db_status)
 
 
 @app.after_request
@@ -150,10 +150,42 @@ def data_error(error):
                         "Önceki sayfaya dön, düzelt ve tekrar dene.")
 
 
+@app.errorhandler(psycopg.IntegrityError)
+def integrity_error(error):
+    """Safety net: a constraint (UNIQUE, CHECK, foreign key) refused a change and the route
+    has no message of its own for it."""
+    app.logger.warning("Constraint violated on %s", request.path, exc_info=error)
+    return (
+        render_template(
+            "error.html",
+            code=409,
+            title="İşlem tamamlanamadı",
+            message="Bu işlem veritabanı kurallarına uymuyor, bu yüzden kaydedilmedi. Aynı kayıt "
+                    "zaten var olabilir veya başka kayıtlar buna bağlı olabilir. "
+                    "Önceki sayfaya dön, bilgileri kontrol et ve tekrar dene.",
+        ),
+        409,
+    )
+
+
+@app.errorhandler(500)
+def unexpected_error(_error):
+    """Flask has already logged the exception; the visitor never sees its text."""
+    return (
+        render_template(
+            "error.html",
+            code=500,
+            title="Beklenmeyen bir hata oluştu",
+            message="Bir şeyler ters gitti. Lütfen biraz sonra tekrar dene.",
+        ),
+        500,
+    )
+
+
 if __name__ == "__main__":
     try:
         complete_ended_events()
     except Exception:
-        pass
+        app.logger.exception("Could not complete ended events at startup")
     debug_mode = os.environ.get("FLASK_DEBUG", "").strip().lower() in ("1", "true", "yes")
     app.run(debug=debug_mode)

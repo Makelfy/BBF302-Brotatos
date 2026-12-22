@@ -6,6 +6,7 @@ Milestone 2, section 8:
   U  Edit a ticket category                      (Organizer)  FR-10
   D  Delete a ticket category with no sales      (Organizer)  FR-10
   R  Sales dashboard of an organizer (Q-06)      (Organizer)  FR-12
+  R  Daily sales of an event                     (Organizer)  FR-12
 
 Ownership: functions take `organizer_id`. An organizer passes their own user_id,
 so they can only touch categories of their own events. An admin passes None.
@@ -266,4 +267,40 @@ def sales_dashboard(organizer_id: int | None) -> list[dict]:
     """
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(sql, {"organizer_id": organizer_id})
+        return cur.fetchall()
+
+
+# ---------------------------------------------------------------- daily sales
+
+def daily_sales(event_id: int, organizer_id: int | None) -> list[dict]:
+    """Daily sales of one own event (FR-12), oldest day first: paid orders, tickets
+    sold, revenue and the running total of tickets. Days without a sale have no row.
+
+    Only non-cancelled tickets of PAID orders count (same rule as `sold` in
+    sales_dashboard). A day is a day in Istanbul: an order paid at 00:30 in
+    Istanbul is still the day before in UTC.
+
+    Techniques: multi-table JOIN, GROUP BY on an expression, window function over
+    an aggregate (sum(count(*)) OVER (ORDER BY day))."""
+    sql = f"""
+        SELECT (o.paid_at AT TIME ZONE 'Europe/Istanbul')::date AS day,
+               count(DISTINCT o.order_id)                       AS orders,
+               count(*)                                         AS sold,
+               sum(t.price_paid)                                AS revenue,
+               sum(count(*)) OVER (
+                   ORDER BY (o.paid_at AT TIME ZONE 'Europe/Istanbul')::date
+               )::int                                           AS running_sold
+        FROM event e
+        JOIN ticket_category tc ON tc.event_id = e.event_id
+        JOIN ticket t           ON t.ticket_category_id = tc.ticket_category_id
+        JOIN ticket_order o     ON o.order_id = t.order_id
+        WHERE e.event_id = %(event_id)s
+          AND {OWNER_FILTER}
+          AND o.status = 'paid'
+          AND t.status <> 'cancelled'
+        GROUP BY day
+        ORDER BY day
+    """
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"event_id": event_id, "organizer_id": organizer_id})
         return cur.fetchall()

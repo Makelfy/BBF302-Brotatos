@@ -56,6 +56,7 @@
                 <div class="actions">
                   <a class="btn" href="{{ url_for('tickets.event_tickets_page',event_id=ev.event_id) }}">Bilet türleri</a>
                   <a class="btn" href="{{ url_for('tickets.attendees_page',event_id=ev.event_id) }}">Katılımcılar</a>
+                  <a class="btn" href="{{ url_for('tickets.daily_sales_page',event_id=ev.event_id) }}">Günlük satışlar</a>
                   {% if can_change and ev.status in ('draft', 'published') %}
                     <a href="{{ url_for('events.edit_page', event_id=ev.event_id) }}" class="btn btn-secondary">Düzenle</a>
                   {% endif %}

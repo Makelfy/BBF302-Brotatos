@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 import time
 
 import psycopg
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from psycopg.rows import dict_row
 
 from crud.event import (
@@ -57,7 +57,8 @@ def _sync_completed_events() -> None:
         complete_ended_events()
         _last_completion_sync = now_mono
     except Exception:
-        pass
+        # The page still opens; the next request tries again.
+        current_app.logger.exception("complete_ended_events() failed")
 
 
 def _list_categories() -> list[dict]:
