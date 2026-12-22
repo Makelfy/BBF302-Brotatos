@@ -184,6 +184,19 @@ def get_order(order_id: int, user_id: int) -> dict | None:
         return order
 
 
+def has_order_for_event(user_id: int, event_id: int) -> bool:
+    """did the user ever order a ticket for this event (whatever became of it)?"""
+    sql = """
+        SELECT EXISTS (SELECT 1 FROM ticket_order o
+                       JOIN ticket t           ON t.order_id = o.order_id
+                       JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+                       WHERE o.user_id = %(user_id)s AND tc.event_id = %(event_id)s)
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(sql, {"user_id": user_id, "event_id": event_id})
+        return cur.fetchone()[0]
+
+
 # ---------------------------------------------------------------- u ----------
 
 def pay_order(order_id: int, user_id: int, payment_method: str) -> bool:
@@ -203,6 +216,13 @@ def pay_order(order_id: int, user_id: int, payment_method: str) -> bool:
 def refund_order(order_id: int, user_id: int) -> bool:
     """refund a paid order and cancel its tickets in one transaction."""
     with get_connection() as conn, conn.cursor() as cur:
+        # lock the order first and then its tickets, the same order as cancel_orders_of_event
+        # (the other way round the two could deadlock).
+        cur.execute("""SELECT 1 FROM ticket_order
+                       WHERE order_id = %(order_id)s AND user_id = %(user_id)s FOR UPDATE""",
+                    {"order_id": order_id, "user_id": user_id})
+        if cur.fetchone() is None:
+            return False
         # lock the tickets so none is checked in during the refund.
         cur.execute("SELECT ticket_id FROM ticket WHERE order_id = %(order_id)s FOR UPDATE",
                     {"order_id": order_id})
@@ -266,13 +286,15 @@ def cancel_orders_of_event(cur, event_id: int) -> None:
         JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
         WHERE tc.event_id = %(event_id)s
     """
-    cur.execute(f"""
-        UPDATE ticket_order SET status = 'refunded', refunded_at = now()
-        WHERE status = 'paid' AND order_id IN ({event_orders})
-    """, {"event_id": event_id})
+    # pending first: an order that is being paid right now is waited for here, and the
+    # next statement then finds it as 'paid' and refunds it.
     cur.execute(f"""
         UPDATE ticket_order SET status = 'cancelled'
         WHERE status = 'pending' AND order_id IN ({event_orders})
+    """, {"event_id": event_id})
+    cur.execute(f"""
+        UPDATE ticket_order SET status = 'refunded', refunded_at = now()
+        WHERE status = 'paid' AND order_id IN ({event_orders})
     """, {"event_id": event_id})
     # used tickets keep their check-in record; only valid ones are cancelled.
     cur.execute("""

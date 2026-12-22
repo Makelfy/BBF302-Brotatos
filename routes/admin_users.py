@@ -39,6 +39,8 @@ MESSAGES = {
     "ok": ("success", "Kullanıcı güncellendi."),
     "demoted": ("success", "Kullanıcı güncellendi. Organizatör profili askıya alındı ve "
                            "etkinliklerinin bilet satışı durduruldu."),
+    "ok_suspended": ("success", "Kullanıcı pasife alındı. Organizatör profili de askıya alındı ve "
+                                "etkinliklerinin bilet satışı durduruldu."),
     "unchanged": ("info", "Değişiklik yapılmadı: kullanıcı zaten bu durumda."),
     "not_found": ("error", "Kullanıcı bulunamadı."),
     "invalid_role": ("error", "Şu rollerden birini seç: Katılımcı, Organizatör veya Yönetici."),
@@ -49,6 +51,8 @@ MESSAGES = {
     "admin_target": ("error", "Yönetici hesapları silinemez. Önce rolü değiştir."),
     "deleted": ("success", "Kullanıcı silindi."),
     "deactivated": ("info", "Kullanıcının siparişi veya etkinliği olduğu için hesap silinmedi, pasife alındı."),
+    "deactivated_suspended": ("info", "Kullanıcının siparişi veya etkinliği olduğu için hesap silinmedi, pasife alındı. "
+                                      "Organizatör profili de askıya alındı ve etkinliklerinin bilet satışı durduruldu."),
 }
 
 

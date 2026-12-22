@@ -12,8 +12,10 @@ so the rule lives in one place.
 Every action returns a short result code instead of raising, so the route can
 show a message: 'ok', 'unchanged', 'not_found', 'invalid_role', 'self',
 'last_admin', 'not_verified', 'forbidden'; change_role also returns 'demoted' (role
-set to 'user' and the organizer profile suspended with it); delete_user also returns 'deleted',
-'deactivated' or 'admin_target'.
+set to 'user' and the organizer profile suspended with it); set_active also returns
+'ok_suspended'; delete_user also returns 'deleted', 'deactivated', 'deactivated_suspended' or
+'admin_target'. '..._suspended' means a verified organizer profile was suspended as well, so a
+deactivated organizer's events stop selling tickets.
 
 The 'last_admin' checks are defence in depth: with the 'forbidden' check an
 acting admin is always one of the locked active admins, so two distinct active
@@ -104,14 +106,25 @@ def user_summary() -> dict:
 
 def _lock_active_admins(cur) -> set[int]:
     """Lock every active admin row (in id order, so concurrent calls queue instead
-    of deadlocking) and return their ids."""
-    cur.execute("SELECT user_id FROM users WHERE role = 'admin' AND is_active ORDER BY user_id FOR UPDATE")
+    of deadlocking) and return their ids. NO KEY: a new order's foreign key check on
+    users does not wait for this lock. buy_tickets does that check while it holds the
+    organizer's profile, which change_role needs next: with FOR UPDATE they deadlock."""
+    cur.execute("""SELECT user_id FROM users WHERE role = 'admin' AND is_active
+                   ORDER BY user_id FOR NO KEY UPDATE""")
     return {row[0] for row in cur.fetchall()}
 
 
 def _lock_target(cur, user_id: int) -> tuple[str, bool] | None:
-    cur.execute("SELECT role, is_active FROM users WHERE user_id = %(id)s FOR UPDATE", {"id": user_id})
+    cur.execute("SELECT role, is_active FROM users WHERE user_id = %(id)s FOR NO KEY UPDATE", {"id": user_id})
     return cur.fetchone()
+
+
+def _suspend_profile(cur, user_id: int) -> bool:
+    """Suspend the user's organizer profile if it is verified: ticket sales stop."""
+    cur.execute("""UPDATE organizer_profile SET status = 'suspended'
+                   WHERE organizer_id = %(id)s AND status = 'verified'
+                   RETURNING organizer_id""", {"id": user_id})
+    return cur.fetchone() is not None
 
 
 def change_role(target_id: int, new_role: str, acting_admin_id: int) -> str:
@@ -141,18 +154,16 @@ def change_role(target_id: int, new_role: str, acting_admin_id: int) -> str:
         if role == "admin" and is_active and len(admins) <= 1:
             return "last_admin"
         cur.execute("UPDATE users SET role = %(role)s WHERE user_id = %(id)s", {"role": new_role, "id": target_id})
-        if new_role == "user":
-            cur.execute("""UPDATE organizer_profile SET status = 'suspended'
-                           WHERE organizer_id = %(id)s AND status = 'verified'
-                           RETURNING organizer_id""", {"id": target_id})
-            if cur.fetchone() is not None:
-                return "demoted"
+        if new_role == "user" and _suspend_profile(cur, target_id):
+            return "demoted"
         return "ok"
 
 
 def set_active(target_id: int, active: bool, acting_admin_id: int) -> str:
     """Activate or deactivate an account. A deactivated user cannot log in and
-    is signed out on their next request (app.load_current_user)."""
+    is signed out on their next request (app.load_current_user). Deactivating also
+    suspends a verified organizer profile; activating does not undo that (an admin
+    approves the profile again)."""
     if target_id == acting_admin_id:
         return "self"
     with get_connection() as conn, conn.cursor() as cur:
@@ -169,7 +180,7 @@ def set_active(target_id: int, active: bool, acting_admin_id: int) -> str:
             return "last_admin"
         cur.execute("UPDATE users SET is_active = %(active)s WHERE user_id = %(id)s",
                     {"active": active, "id": target_id})
-        return "ok"
+        return "ok_suspended" if not active and _suspend_profile(cur, target_id) else "ok"
 
 
 # ---------------------------------------------------------------- D ----------
@@ -192,7 +203,14 @@ def delete_user(target_id: int, acting_admin_id: int) -> str:
         role, is_active = target
         if role == "admin":
             return "admin_target"
+        # wait for an event or an order that is being created for this user, so the
+        # delete below sees it (first the profile, then the user: see _lock_active_admins).
+        cur.execute("SELECT 1 FROM organizer_profile WHERE organizer_id = %(id)s FOR UPDATE", {"id": target_id})
+        cur.execute("SELECT 1 FROM users WHERE user_id = %(id)s FOR UPDATE", {"id": target_id})
         result = delete_or_deactivate_in(cur, target_id)
-        if result == "deactivated" and not is_active:
-            return "unchanged"
+        if result == "deactivated":
+            if _suspend_profile(cur, target_id):
+                return "deactivated_suspended"
+            if not is_active:
+                return "unchanged"
         return result or "not_found"

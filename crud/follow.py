@@ -26,7 +26,8 @@ def follow_organizer(user_id: int, organizer_id: int) -> bool:
     """Insert a follow for a verified organizer. Following the same organizer
     again has no effect (ON CONFLICT DO NOTHING) and returns False.
     Self-follows are blocked by CHECK (user_id <> organizer_id) and raise
-    CannotFollowSelf."""
+    CannotFollowSelf. An organizer deleted at the same moment (ForeignKeyViolation)
+    counts as not found: False."""
     sql = """
         INSERT INTO follow (user_id, organizer_id)
         SELECT %(user_id)s, op.organizer_id
@@ -40,6 +41,8 @@ def follow_organizer(user_id: int, organizer_id: int) -> bool:
         with get_connection() as conn, conn.cursor() as cur:
             cur.execute(sql, {"user_id": user_id, "organizer_id": organizer_id})
             return cur.fetchone() is not None
+    except errors.ForeignKeyViolation:
+        return False
     except errors.CheckViolation as exc:
         if exc.diag.constraint_name == "follow_no_self_chk":
             raise CannotFollowSelf(user_id) from exc

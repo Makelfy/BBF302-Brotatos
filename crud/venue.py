@@ -163,7 +163,8 @@ def update_venue(venue_id: int, user_id: int | None, name: str, address: str,
 def delete_venue(venue_id: int, user_id: int | None) -> bool:
     """Delete a venue only if no event uses it (NOT EXISTS check, backed by
     ON DELETE RESTRICT on event.venue_id). Returns False if the venue does not
-    exist, is not owned (or the organizer is not verified), or is in use."""
+    exist, is not owned (or the organizer is not verified), or is in use (also
+    when an event is created there at the same moment)."""
     sql = f"""
         DELETE FROM venue v
         WHERE v.venue_id = %(venue_id)s
@@ -171,6 +172,9 @@ def delete_venue(venue_id: int, user_id: int | None) -> bool:
           AND NOT EXISTS (SELECT 1 FROM event e WHERE e.venue_id = v.venue_id)
         RETURNING v.venue_id
     """
-    with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(sql, {"venue_id": venue_id, "user_id": user_id})
-        return cur.fetchone() is not None
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(sql, {"venue_id": venue_id, "user_id": user_id})
+            return cur.fetchone() is not None
+    except (errors.ForeignKeyViolation, errors.RestrictViolation):
+        return False

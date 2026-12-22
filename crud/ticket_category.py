@@ -190,7 +190,8 @@ def update_ticket_category(ticket_category_id: int, organizer_id: int | None, na
 def delete_ticket_category(ticket_category_id: int, organizer_id: int | None) -> bool:
     """Delete a category of an own event only if no ticket was ever sold from it
     (NOT EXISTS check, backed by ON DELETE RESTRICT on ticket.ticket_category_id).
-    An organizer needs a verified profile."""
+    An organizer needs a verified profile. The event is locked first, as in
+    buy_tickets, so a purchase cannot use the category while it is deleted."""
     sql = f"""
         DELETE FROM ticket_category tc
         USING event e
@@ -201,6 +202,12 @@ def delete_ticket_category(ticket_category_id: int, organizer_id: int | None) ->
         RETURNING tc.ticket_category_id
     """
     with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""
+            SELECT 1 FROM event e
+            JOIN ticket_category tc ON tc.event_id = e.event_id
+            WHERE tc.ticket_category_id = %(id)s
+            FOR UPDATE OF e
+        """, {"id": ticket_category_id})
         cur.execute(sql, {"id": ticket_category_id, "organizer_id": organizer_id})
         return cur.fetchone() is not None
 
