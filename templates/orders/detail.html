@@ -12,8 +12,8 @@
 
       <div class="actions">
         {% if order.can_pay %}
-          <form method="post" action="{{ url_for('orders.pay_action', order_id=order.order_id) }}" class="actions" style="margin: 0;">
-            <select name="payment_method" required>
+          <form method="post" action="{{ url_for('orders.pay_action', order_id=order.order_id) }}" class="actions" style="margin: 0;">{{ csrf_field() }}
+            <select name="payment_method" aria-label="Ödeme yöntemi" required>
               {% for m in payment_methods %}
                 <option value="{{ m }}">{{ payment_labels[m] }}</option>
               {% endfor %}
@@ -22,12 +22,12 @@
           </form>
         {% endif %}
         {% if order.status == 'pending' %}
-          <form method="post" action="{{ url_for('orders.delete_action', order_id=order.order_id) }}" style="margin: 0;">
+          <form method="post" action="{{ url_for('orders.delete_action', order_id=order.order_id) }}" style="margin: 0;">{{ csrf_field() }}
             <button type="submit" class="btn-danger">Siparişi sil</button>
           </form>
         {% endif %}
         {% if order.can_refund %}
-          <form method="post" action="{{ url_for('orders.refund_action', order_id=order.order_id) }}" style="margin: 0;">
+          <form method="post" action="{{ url_for('orders.refund_action', order_id=order.order_id) }}" style="margin: 0;">{{ csrf_field() }}
             <button type="submit" class="btn-secondary">İade et</button>
           </form>
         {% endif %}
@@ -78,8 +78,8 @@
             <td>{{ money(t.price_paid) }}</td>
             <td>
               {% if t.status == 'valid' %}
-                <form method="post" action="{{ url_for('orders.rename_ticket_action', order_id=order.order_id, ticket_id=t.ticket_id) }}" class="actions" style="margin: 0;">
-                  <input type="text" name="attendee_name" value="{{ t.user_name }}" maxlength="100" required />
+                <form method="post" action="{{ url_for('orders.rename_ticket_action', order_id=order.order_id, ticket_id=t.ticket_id) }}" class="actions" style="margin: 0;">{{ csrf_field() }}
+                  <input type="text" name="attendee_name" aria-label="{{ t.category_name }} bileti {{ t.ticket_code }} için katılımcı adı" value="{{ t.user_name }}" maxlength="100" required />
                   <button type="submit" class="btn-secondary">Kaydet</button>
                 </form>
               {% else %}
@@ -88,7 +88,7 @@
             </td>
             <td>
               <span class="badge badge-{{ t.status }}">{{ status_labels.get(t.status, t.status) }}</span>
-              {% if t.checked_in_at %}<div class="muted">checked in {{ t.checked_in_at.strftime('%Y-%m-%d %H:%M') }}</div>{% endif %}
+              {% if t.checked_in_at %}<div class="muted">giriş {{ t.checked_in_at.strftime('%Y-%m-%d %H:%M') }}</div>{% endif %}
             </td>
           </tr>
         {% endfor %}

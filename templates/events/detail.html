@@ -46,7 +46,7 @@
   <aside class="panel order-summary">
     <h2>Sipariş özeti</h2>
     <strong>{{ event.title }}</strong><p>{{ event.start_datetime.strftime('%d.%m.%Y · %H:%M') }}</p>
-    <form id="cart" method="post" action="{{ url_for('orders.buy_action',event_id=event.event_id) }}">
+    <form id="cart" method="post" action="{{ url_for('orders.buy_action',event_id=event.event_id) }}">{{ csrf_field() }}
       <div id="lines"></div>
       <h3>Genel toplam <output id="total">{{ money(0) }}</output></h3>
       <p id="limit" role="status">Sipariş başına en fazla 10 bilet.</p>
@@ -67,17 +67,17 @@
             <a href="{{ url_for('events.edit_page', event_id=event.event_id) }}" class="btn btn-secondary"><img class="icon" src="{{ url_for('static', filename='img/edit.svg') }}" alt="">Düzenle</a>
           {% endif %}
           {% if can_change and event.status == 'draft' and event.organizer_status == 'verified' %}
-            <form method="post" action="{{ url_for('events.publish_action', event_id=event.event_id) }}" style="margin: 0;">
+            <form method="post" action="{{ url_for('events.publish_action', event_id=event.event_id) }}" style="margin: 0;">{{ csrf_field() }}
               <button type="submit">Yayınla</button>
             </form>
           {% endif %}
           {% if event.status in ('draft', 'published') %}
-            <form method="post" action="{{ url_for('events.cancel_action', event_id=event.event_id) }}" style="margin: 0;">
+            <form method="post" action="{{ url_for('events.cancel_action', event_id=event.event_id) }}" style="margin: 0;">{{ csrf_field() }}
               <button type="submit" class="btn-secondary">Etkinliği iptal et</button>
             </form>
           {% endif %}
           {% if can_change %}
-          <form method="post" action="{{ url_for('events.delete_action', event_id=event.event_id) }}" style="margin: 0;">
+          <form method="post" action="{{ url_for('events.delete_action', event_id=event.event_id) }}" style="margin: 0;">{{ csrf_field() }}
             <button type="submit" class="btn-danger"><img class="icon" src="{{ url_for('static', filename='img/delete.svg') }}" alt="">Sil</button>
           </form>
           {% endif %}

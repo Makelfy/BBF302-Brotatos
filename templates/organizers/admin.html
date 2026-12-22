@@ -30,10 +30,10 @@
               <td>{{ app_row.contact_email or "—" }}</td>
               <td>
                 <div class="actions">
-                  <form method="post" action="{{ url_for('organizers.admin_approve_action', organizer_id=app_row.organizer_id) }}">
+                  <form method="post" action="{{ url_for('organizers.admin_approve_action', organizer_id=app_row.organizer_id) }}">{{ csrf_field() }}
                     <button type="submit">Onayla</button>
                   </form>
-                  <form method="post" action="{{ url_for('organizers.admin_reject_action', organizer_id=app_row.organizer_id) }}">
+                  <form method="post" action="{{ url_for('organizers.admin_reject_action', organizer_id=app_row.organizer_id) }}">{{ csrf_field() }}
                     <input type="text" name="reason" maxlength="500" placeholder="Ret nedeni (isteğe bağlı)" aria-label="{{ app_row.display_name }} için ret nedeni">
                     <button type="submit" class="btn-danger">Reddet</button>
                   </form>
@@ -85,12 +85,12 @@
               <td>
                 <div class="actions">
                   {% if org.status != 'verified' %}
-                    <form method="post" action="{{ url_for('organizers.admin_approve_action', organizer_id=org.organizer_id) }}">
+                    <form method="post" action="{{ url_for('organizers.admin_approve_action', organizer_id=org.organizer_id) }}">{{ csrf_field() }}
                       <button type="submit">Onayla</button>
                     </form>
                   {% endif %}
                   {% if org.status == 'verified' %}
-                    <form method="post" action="{{ url_for('organizers.admin_suspend_action', organizer_id=org.organizer_id) }}">
+                    <form method="post" action="{{ url_for('organizers.admin_suspend_action', organizer_id=org.organizer_id) }}">{{ csrf_field() }}
                       <button type="submit" class="btn-danger">Askıya al</button>
                     </form>
                   {% endif %}

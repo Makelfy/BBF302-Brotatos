@@ -33,13 +33,13 @@
               <td class="muted">{{ fav.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
               <td>{{ money(fav.min_price) }}</td>
               <td>
-                <form method="post" action="{{ url_for('favorites.note_action', favorite_id=fav.favorite_id) }}" class="actions">
+                <form method="post" action="{{ url_for('favorites.note_action', favorite_id=fav.favorite_id) }}" class="actions">{{ csrf_field() }}
                   <input name="notes" type="text" maxlength="{{ notes_max_length }}" value="{{ fav.notes or '' }}" placeholder="Not ekle" aria-label="Not · {{ fav.event_title }}" />
                   <button type="submit" class="btn-secondary">Kaydet</button>
                 </form>
               </td>
               <td>
-                <form method="post" action="{{ url_for('favorites.remove_action', event_id=fav.event_id) }}" style="margin: 0;">
+                <form method="post" action="{{ url_for('favorites.remove_action', event_id=fav.event_id) }}" style="margin: 0;">{{ csrf_field() }}
                   <button type="submit" class="btn-danger">Kaldır</button>
                 </form>
               </td>

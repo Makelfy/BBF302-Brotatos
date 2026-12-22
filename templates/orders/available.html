@@ -8,13 +8,13 @@
     <p class="muted">Satışta olan etkinlikleri şehir ve ilçeye göre filtrele.</p>
 
     <form method="get" action="{{ url_for('orders.available_page') }}" class="actions" style="margin-top: 1rem;">
-      <select name="city" style="max-width: 12rem;">
+      <select name="city" aria-label="Şehir" style="max-width: 12rem;">
         <option value="">Tüm şehirler</option>
         {% for c in cities %}
           <option value="{{ c }}" {% if c == city %}selected{% endif %}>{{ c }}</option>
         {% endfor %}
       </select>
-      <select name="district" style="max-width: 12rem;">
+      <select name="district" aria-label="İlçe" style="max-width: 12rem;">
         <option value="">Tüm ilçeler</option>
         {% for d in districts %}
           <option value="{{ d }}" {% if d == district %}selected{% endif %}>{{ d }}</option>

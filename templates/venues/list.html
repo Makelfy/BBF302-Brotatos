@@ -15,8 +15,8 @@
   <div class="stat"><strong>{{ venues|sum(attribute='event_count') }}</strong><span>Bağlı etkinlik</span></div>
 </div><div>
     <form method="get" action="{{ url_for('venues.list_page') }}" class="actions" style="margin-top: 1rem;">
-      <input type="text" name="q" placeholder="Mekân veya ilçe ara" value="{{ search }}" style="max-width: 16rem;" />
-      <input type="text" name="city" placeholder="Şehir" value="{{ city }}" style="max-width: 10rem;" />
+      <input type="text" name="q" aria-label="Mekân veya ilçe ara" placeholder="Mekân veya ilçe ara" value="{{ search }}" style="max-width: 16rem;" />
+      <input type="text" name="city" aria-label="Şehir" placeholder="Şehir" value="{{ city }}" style="max-width: 10rem;" />
       <label style="margin: 0; font-weight: 400;">
         <input type="checkbox" name="mine" value="1" {% if only_mine %}checked{% endif %} /> Yalnızca eklediklerim
       </label>
@@ -52,7 +52,7 @@
                   <div class="actions">
                     <a href="{{ url_for('venues.edit_page', venue_id=v.venue_id) }}" class="btn btn-secondary"><img class="icon" src="{{ url_for('static', filename='img/edit.svg') }}" alt="">Düzenle</a>
                     {% if v.event_count == 0 %}
-                      <form method="post" action="{{ url_for('venues.delete_action', venue_id=v.venue_id) }}" style="margin: 0;">
+                      <form method="post" action="{{ url_for('venues.delete_action', venue_id=v.venue_id) }}" style="margin: 0;">{{ csrf_field() }}
                         <button type="submit" class="btn-danger"><img class="icon" src="{{ url_for('static', filename='img/delete.svg') }}" alt="">Sil</button>
                       </form>
                     {% else %}

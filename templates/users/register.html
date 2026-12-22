@@ -11,7 +11,7 @@
     <h1>Hesap oluştur</h1>
     <p class="muted">Etkinlikleri kaydet, organizatörleri takip et ve biletlerini tek yerde gör.</p>
 
-    <form data-auth data-kind="{{ auth_target.get('origin','') }}" data-id="{{ auth_target.get('item','') }}" method="post" action="{{ url_for('users.register_page',**auth_target) }}">
+    <form data-auth data-kind="{{ auth_target.get('origin','') }}" data-id="{{ auth_target.get('item','') }}" method="post" action="{{ url_for('users.register_page',**auth_target) }}">{{ csrf_field() }}
       <label for="full_name">Ad soyad</label>
       <input id="full_name" autocomplete="name" name="full_name" type="text" maxlength="100" pattern=".*\S.*" title="Adını ve soyadını yaz." required value="{{ form.get('full_name', '') }}" />
 

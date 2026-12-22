@@ -21,7 +21,7 @@
   <td><div class="actions">
     <a class="btn" href="{{ url_for('categories.edit_page',category_id=c.category_id) }}"><img class="icon" src="{{ url_for('static', filename='img/edit.svg') }}" alt="">Düzenle</a>
     {% if c.can_delete %}
-    <form method="post" action="{{ url_for('categories.delete_action',category_id=c.category_id) }}"><button class="btn btn-danger"><img class="icon" src="{{ url_for('static', filename='img/delete.svg') }}" alt="">Sil</button></form>
+    <form method="post" action="{{ url_for('categories.delete_action',category_id=c.category_id) }}">{{ csrf_field() }}<button class="btn btn-danger"><img class="icon" src="{{ url_for('static', filename='img/delete.svg') }}" alt="">Sil</button></form>
     {% else %}<button disabled class="btn">Silinemez</button>{% endif %}
   </div></td>
 </tr>
@@ -29,7 +29,7 @@
 </tbody></table></div>
 <p data-empty {% if stats %}hidden{% endif %}>Kategori bulunamadı.</p>
 <div class="card"><h2>Kategori ekle</h2>
-    <form method="post" action="{{ url_for('categories.create_action') }}">
+    <form method="post" action="{{ url_for('categories.create_action') }}">{{ csrf_field() }}
       <label for="name">Ad *</label>
       <input id="name" name="name" type="text" maxlength="{{ name_max_length }}" required value="{{ form.get('name', '') }}" />
 
