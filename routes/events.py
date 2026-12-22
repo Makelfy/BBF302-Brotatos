@@ -192,7 +192,7 @@ def manage_page():
 def create_page():
     user = current_user()
     is_admin = user["role"] == "admin"
-    venues = list_venues(limit=200)
+    venues = list_venues(limit=None)
     categories = _list_categories()
     organizers = list_organizers(status="verified") if is_admin else []
 
@@ -310,7 +310,7 @@ def edit_page(event_id: int):
         flash("Yalnızca taslak veya yayında olan etkinlikler düzenlenebilir.", "error")
         return redirect(url_for("events.detail_page", event_id=event_id))
 
-    venues = list_venues(limit=200)
+    venues = list_venues(limit=None)
     categories = _list_categories()
 
     if request.method == "POST":

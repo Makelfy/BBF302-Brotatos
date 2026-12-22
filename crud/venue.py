@@ -89,9 +89,10 @@ def get_venue(venue_id: int) -> dict | None:
 
 
 def list_venues(city: str | None = None, search: str | None = None,
-                created_by: int | None = None, limit: int = 50, offset: int = 0) -> list[dict]:
+                created_by: int | None = None, limit: int | None = 50, offset: int = 0) -> list[dict]:
     """Venue list (event form dropdown, 'my venues', admin venue list).
-    Every filter is optional; each venue comes with its creator and number of events."""
+    Every filter is optional; each venue comes with its creator and number of events.
+    limit None means every venue (LIMIT NULL)."""
     sql = f"""
         SELECT {VENUE_COLUMNS}, u.full_name AS created_by_name,
                count(e.event_id) AS event_count
