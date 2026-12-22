@@ -296,7 +296,7 @@ def delete_organizer_profile(organizer_id: int, admin_id: int) -> str:
                 params,
             )
             return "deleted"
-    except errors.ForeignKeyViolation:  # event.organizer_id is ON DELETE RESTRICT
+    except (errors.ForeignKeyViolation, errors.RestrictViolation):  # the second one from PostgreSQL 18
         return "has_events"
 
 
