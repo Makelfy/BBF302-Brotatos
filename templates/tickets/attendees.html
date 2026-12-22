@@ -27,8 +27,8 @@
     <h2 style="margin-top: 0;">Bilet kontrolü</h2>
     {% if summary.checkin_open %}
       <p class="muted">16 karakterli bilet kodunu yaz veya okut. Her bilet bir kez kullanılabilir.</p>
-      <form method="post" action="{{ url_for('tickets.check_in_action', event_id=summary.event_id) }}" class="actions">
-        <input type="text" name="ticket_code" placeholder="e.g. 3f9a1c0be27d4a65" maxlength="16"
+      <form method="post" action="{{ url_for('tickets.check_in_action', event_id=summary.event_id) }}" class="actions">{{ csrf_field() }}
+        <input type="text" name="ticket_code" aria-label="Bilet kodu" placeholder="örn. 3f9a1c0be27d4a65" maxlength="16"
                autocomplete="off" autofocus required style="max-width: 16rem; font-family: monospace;" />
         <button type="submit">Girişi kaydet</button>
       </form>
@@ -43,8 +43,8 @@
   <div class="card workspace-card">
     <h2 style="margin-top: 0;">Katılımcı listesi</h2>
     <form method="get" action="{{ url_for('tickets.attendees_page', event_id=summary.event_id) }}" class="actions">
-      <input type="text" name="q" placeholder="Kod, ad veya e-posta" value="{{ search }}" style="max-width: 18rem;" />
-      <select name="status" style="max-width: 12rem;">
+      <input type="text" name="q" aria-label="Katılımcı ara" placeholder="Kod, ad veya e-posta" value="{{ search }}" style="max-width: 18rem;" />
+      <select name="status" aria-label="Giriş durumu" style="max-width: 12rem;">
         <option value="" {% if not status %}selected{% endif %}>Tümü</option>
         <option value="valid" {% if status == 'valid' %}selected{% endif %}>Bekleniyor</option>
         <option value="used" {% if status == 'used' %}selected{% endif %}>Giriş yaptı</option>

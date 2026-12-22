@@ -6,7 +6,7 @@
     <h1>{{ "Mekânı düzenle" if mode == "edit" else "Yeni mekân" }}</h1>
     <p>Aynı şehirdeki mekân adları benzersiz olmalı. Kapasite, yaklaşan etkinliklerin bilet kotasını karşılamalı.</p>
 
-    <form method="post" action="{{ url_for('venues.edit_page', venue_id=venue.venue_id) if mode == 'edit' else url_for('venues.create_page') }}">
+    <form method="post" action="{{ url_for('venues.edit_page', venue_id=venue.venue_id) if mode == 'edit' else url_for('venues.create_page') }}">{{ csrf_field() }}
       <label for="name">Ad *</label>
       <input id="name" name="name" type="text" maxlength="150" required value="{{ form.get('name', '') }}" />
 

@@ -5,6 +5,7 @@
   --white: #fff;
   --muted: #58685e;
   --line: #dedfd4;
+  --control: #7c877f; /* input borders: at least 3:1 on every background (WCAG 1.4.11) */
   --soft: #f1f3e9;
   --success: #e8f1e5;
   --danger: #a33f32;
@@ -212,7 +213,7 @@ textarea.input {
   width: 100%;
   min-height: 48px;
   background: #fff;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control);
   border-radius: 7px;
   padding: 13px 14px;
   outline: none;
@@ -799,7 +800,7 @@ button:not(.btn) {min-height:42px;border:1px solid var(--line);border-radius:7px
 button:not([class]) {background:var(--lime)}
 button:disabled {cursor:not-allowed;opacity:.65}
 label {display:block;font-weight:600;margin:14px 0 6px}
-input:not([type=checkbox],[type=radio]),select,textarea {display:block;width:100%;max-width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;background:white;padding:12px;min-height:46px;font-weight:400}
+input:not([type=checkbox],[type=radio]),select,textarea {display:block;width:100%;max-width:100%;min-width:0;border:1px solid var(--control);border-radius:8px;background:white;padding:12px;min-height:46px;font-weight:400}
 label input,label select {margin:8px 0 20px}
 input[type=checkbox],input[type=radio] {accent-color:var(--green)}
 .actions form,.actions input,.actions select {max-width:100%}
@@ -942,3 +943,9 @@ progress::-webkit-progress-value {border-radius:8px;background:var(--green)}
 .error-state .actions {justify-content:center;margin-top:26px}
 .error-state h1 {font-size:clamp(28px,4vw,44px);line-height:1.14;margin:16px 0}
 .error-state .badge {background:var(--lime);font-size:18px}
+
+/* WCAG AA: button text keeps the dark color inside muted paragraphs (.event-card p) */
+.event-card .btn {color:var(--green)}
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after {animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}

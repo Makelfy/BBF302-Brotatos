@@ -55,7 +55,7 @@
           {{ nav('favorites.list_page','Favorilerim') }}
           {{ nav('organizers.following_page','Takip ettiklerim') }}
           {{ nav('organizers.my_profile_page','Organizatör profilim') }}
-          <form method="post" action="{{ url_for('organizers.logout_action') }}"><button class="btn wide">Çıkış yap</button></form>
+          <form method="post" action="{{ url_for('organizers.logout_action') }}">{{ csrf_field() }}<button class="btn wide">Çıkış yap</button></form>
         </nav>
       </details>
     {% else %}
@@ -78,7 +78,7 @@
 </header>
 <main id="main-content" tabindex="-1" class="page container" data-section="{{ request.blueprint or 'home' }}">
   {% for category,message in get_flashed_messages(with_categories=true) %}
-    <div class="flash flash-{{ category }}" role="alert">{{ message }}</div>
+    <div class="flash flash-{{ category }}" lang="en" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
   {% endfor %}
   {% block content %}{% endblock %}
 </main>

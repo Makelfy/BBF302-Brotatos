@@ -4,11 +4,11 @@
   <span class="muted">&#9733; {{ fav.favorite_count }} kişi favorilerine ekledi</span>
   {% if current_user %}
     {% if fav.is_favorite %}
-      <form method="post" action="{{ url_for('favorites.remove_action', event_id=event.event_id) }}" style="margin: 0;">
+      <form method="post" action="{{ url_for('favorites.remove_action', event_id=event.event_id) }}" style="margin: 0;">{{ csrf_field() }}
         <button type="submit" class="btn-secondary">Favorilerden çıkar</button>
       </form>
     {% elif event.status == 'published' %}
-      <form method="post" action="{{ url_for('favorites.add_action', event_id=event.event_id) }}" style="margin: 0;">
+      <form method="post" action="{{ url_for('favorites.add_action', event_id=event.event_id) }}" style="margin: 0;">{{ csrf_field() }}
         <button type="submit">Favorilere ekle</button>
       </form>
     {% endif %}

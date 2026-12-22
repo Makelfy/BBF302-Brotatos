@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% set denied = code == 403 %}
-{% set heading = 'Bu sayfaya erişim yetkin yok' if denied else 'Aradığın sayfa bulunamadı' %}
+{% set heading = 'Formun süresi dolmuş' if expired else 'Bu sayfaya erişim yetkin yok' if denied else 'Aradığın sayfa bulunamadı' %}
 {% block title %}{{ code }} · {{ heading }} | yerel.{% endblock %}
 {% block content %}
 <section class="panel error-state" role="alert" data-error-title="{{ title }}">
   <span class="badge">{{ code }}</span>
   <h1>{{ heading }}</h1>
-  <p class="muted">{{ 'Bu işlem için farklı bir hesap yetkisi gerekiyor.' if denied else 'Bağlantı değişmiş veya sayfa kaldırılmış olabilir.' }}</p>
+  <p class="muted">{{ 'Güvenlik için form gönderilmedi. Önceki sayfaya dön, sayfayı yenile ve tekrar dene.' if expired else 'Bu işlem için farklı bir hesap yetkisi gerekiyor.' if denied else 'Bağlantı değişmiş veya sayfa kaldırılmış olabilir.' }}</p>
   <div class="actions">
     <a class="btn btn-primary" href="{{ url_for('home') }}">Ana sayfaya dön</a>
     <a class="btn" href="{{ url_for('events.list_page') }}">Etkinlikleri keşfet</a>

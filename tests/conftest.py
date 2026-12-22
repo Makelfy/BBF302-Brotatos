@@ -42,6 +42,20 @@ def run_sql(sql: str, params: dict | None = None) -> list[tuple]:
         return cur.fetchall() if cur.description else []
 
 
+@pytest.fixture(autouse=True)
+def _csrf_off():
+    """Most tests post forms directly, without loading the page first. CSRF protection
+    is switched off for them and tested on its own in tests/test_csrf_and_a11y.py."""
+    if not DATABASE_URL:
+        yield
+        return
+    from app import app
+
+    app.config["CSRF_ENABLED"] = False
+    yield
+    app.config["CSRF_ENABLED"] = True
+
+
 @pytest.fixture
 def make_user():
     """Factory: make_user(role='user', active=True, full_name=None) -> dict.

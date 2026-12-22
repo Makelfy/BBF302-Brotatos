@@ -7,7 +7,7 @@
     <h1>{{ "Etkinlik düzenle" if mode == "edit" else "Etkinlik oluştur" }}</h1>
     <p class="muted">Bitiş saati başlangıçtan sonra olmalı. Yeni etkinlikler taslak olarak kaydedilir.</p>
 
-    <form method="post" action="{{ url_for('events.edit_page', event_id=event.event_id) if mode == 'edit' else url_for('events.create_page') }}">
+    <form method="post" action="{{ url_for('events.edit_page', event_id=event.event_id) if mode == 'edit' else url_for('events.create_page') }}">{{ csrf_field() }}
       {% if mode == "create" and is_admin %}
         <label for="organizer_id">Onaylı organizatör *</label>
         <select id="organizer_id" name="organizer_id" required>
