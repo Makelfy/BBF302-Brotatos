@@ -8,7 +8,6 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-import psycopg
 import pytest
 from conftest import run_sql
 from test_nagehan_tickets_venues import (add_category, client, flashes, login,  # noqa: F401

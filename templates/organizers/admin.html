@@ -21,7 +21,7 @@
         <tbody>
           {% for app_row in pending %}
             <tr>
-              <td>{{ app_row.applied_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>{{ app_row.applied_at.strftime('%d.%m.%Y %H:%M') }}</td>
               <td>
                 <strong>{{ app_row.display_name }}</strong>
                 {% if app_row.bio %}<div class="muted">{{ app_row.bio }}</div>{% endif %}
@@ -80,7 +80,7 @@
               </td>
               <td>{{ org.user_full_name }} <span class="muted">({{ org.user_email }})</span></td>
               <td><span class="badge badge-{{ org.status }}">{{ status_labels.get(org.status, org.status) }}</span>
-                {% if org.rejected_at %}<div class="muted">Ret: {{ org.rejected_at.strftime('%Y-%m-%d') }}{% if org.rejection_reason %} · {{ org.rejection_reason }}{% endif %}</div>{% endif %}
+                {% if org.rejected_at %}<div class="muted">Ret: {{ org.rejected_at.strftime('%d.%m.%Y') }}{% if org.rejection_reason %} · {{ org.rejection_reason }}{% endif %}</div>{% endif %}
               </td>
               <td>
                 <div class="actions">

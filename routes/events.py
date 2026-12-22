@@ -13,7 +13,6 @@ import time
 
 import psycopg
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
-from psycopg.rows import dict_row
 
 from crud.event import (
     EventUpdateError,
@@ -28,13 +27,14 @@ from crud.event import (
     related_events_by_copurchase,
     update_event,
 )
+from crud.category import list_categories
 from crud.organizer_profile import get_organizer_profile, list_organizers
 from crud.ticket_category import list_ticket_categories
 from crud.ticket_order import cancel_expired_orders, has_order_for_event
 from crud.venue import list_venues
-from db import get_connection
 from routes._auth import current_user, login_required, roles_required
 from routes._input import date_error, length_error, parse_id
+from routes._redirect import previous_page
 from routes.venues import is_verified_actor
 
 events_bp = Blueprint("events", __name__)
@@ -59,14 +59,6 @@ def _sync_completed_events() -> None:
     except Exception:
         # The page still opens; the next request tries again.
         current_app.logger.exception("complete_ended_events() failed")
-
-
-def _list_categories() -> list[dict]:
-    """Read event categories for the event form dropdown (until crud/category.py exists)."""
-    sql = "SELECT category_id, name FROM category ORDER BY name ASC"
-    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(sql)
-        return cur.fetchall()
 
 
 def _owner_filter_id(user: dict) -> int | None:
@@ -193,7 +185,7 @@ def create_page():
     user = current_user()
     is_admin = user["role"] == "admin"
     venues = list_venues(limit=None)
-    categories = _list_categories()
+    categories = list_categories()
     organizers = list_organizers(status="verified") if is_admin else []
 
     if request.method == "POST":
@@ -311,7 +303,7 @@ def edit_page(event_id: int):
         return redirect(url_for("events.detail_page", event_id=event_id))
 
     venues = list_venues(limit=None)
-    categories = _list_categories()
+    categories = list_categories()
 
     if request.method == "POST":
         title = (request.form.get("title") or "").strip()
@@ -430,7 +422,7 @@ def publish_action(event_id: int):
             flash("Etkinlik yayınlanamadı. Sana ait, yaklaşan bir taslak olmalı ve organizatörü onaylı olmalı.", "error")
     except EventUpdateError as exc:
         flash(f"Etkinlik yayınlanamadı. {exc}", "error")
-    return redirect(request.referrer or url_for("events.manage_page"))
+    return redirect(previous_page(url_for("events.manage_page")))
 
 
 @events_bp.post("/organizer/events/<int:event_id>/cancel")
@@ -441,7 +433,7 @@ def cancel_action(event_id: int):
         flash(f"#{event_id} numaralı etkinlik iptal edildi. Ödenmiş siparişler iade edildi ve biletler iptal edildi.", "info")
     else:
         flash("Etkinlik iptal edilemedi. Taslak veya yayında olan, yaklaşan bir etkinlik olmalı.", "error")
-    return redirect(request.referrer or url_for("events.manage_page"))
+    return redirect(previous_page(url_for("events.manage_page")))
 
 
 @events_bp.post("/organizer/events/<int:event_id>/delete")
@@ -453,4 +445,4 @@ def delete_action(event_id: int):
         return redirect(url_for("events.manage_page"))
     flash("Etkinlik silinemedi. Bulunamadı, sana ait değil, organizatörü onaylı değil "
           "ya da etkinlik için verilmiş bir sipariş var (iptal edilen ve süresi dolan siparişler de sayılır).", "error")
-    return redirect(request.referrer or url_for("events.manage_page"))
+    return redirect(previous_page(url_for("events.manage_page")))

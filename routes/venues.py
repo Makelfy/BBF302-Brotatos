@@ -27,6 +27,7 @@ from crud.venue import (
 from crud.organizer_profile import get_organizer_profile
 from routes._auth import current_user, roles_required
 from routes._input import length_error, max_number_error
+from routes._redirect import previous_page
 
 venues_bp = Blueprint("venues", __name__)
 
@@ -204,4 +205,4 @@ def delete_action(venue_id: int):
         flash(f"#{venue_id} numaralı mekân silindi.", "success")
     else:
         flash("Mekân silinemedi. Mekân bulunamadı, sana ait değil veya bir etkinlikte kullanılıyor.", "error")
-    return redirect(request.referrer or url_for("venues.list_page"))
+    return redirect(previous_page(url_for("venues.list_page")))

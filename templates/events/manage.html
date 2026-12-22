@@ -50,7 +50,7 @@
                 {{ ev.venue_name }}
                 <div class="muted">{{ ev.category_name }} · {{ ev.venue_district }}</div>
               </td>
-              <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td class="muted">{{ ev.start_datetime.strftime('%d.%m.%Y %H:%M') }}</td>
               <td><span class="badge badge-{{ ev.status }}">{{ status_labels.get(ev.status, ev.status) }}</span></td>
               <td>
                 <div class="actions">

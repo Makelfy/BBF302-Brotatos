@@ -8,7 +8,6 @@ All database interactions delegate to raw-SQL functions in:
 from __future__ import annotations
 
 import re
-from urllib.parse import urlsplit
 
 import psycopg
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
@@ -40,7 +39,8 @@ from crud.organizer_profile import (
 )
 from crud.users import authenticate
 from routes._auth import login_required, roles_required
-from routes._input import length_error
+from routes._input import length_error, website_error
+from routes._redirect import previous_page
 
 organizers_bp = Blueprint("organizers", __name__)
 
@@ -49,21 +49,6 @@ REJECTION_REASON_MAX_LENGTH = 500
 
 def _require_user():
     return getattr(g, "current_user", None)
-
-
-def _safe_redirect_target(fallback: str) -> str:
-    """Prevent open redirects via forged Referer headers."""
-    ref = request.referrer
-    if not ref:
-        return fallback
-    parsed = urlsplit(ref)
-    if parsed.scheme in ("", "http", "https") and (
-        not parsed.netloc or parsed.netloc == request.host
-    ):
-        path = parsed.path or "/"
-        if path.startswith("/") and not path.startswith("//"):
-            return f"{path}?{parsed.query}" if parsed.query else path
-    return fallback
 
 
 # ---------------------------------------------------------------------------
@@ -161,7 +146,7 @@ def follow_action(organizer_id: int):
         flash("Kendi organizatör profilini takip edemezsin.", "error")
 
     return redirect(
-        _safe_redirect_target(url_for("organizers.detail_page", organizer_id=organizer_id))
+        previous_page(url_for("organizers.detail_page", organizer_id=organizer_id))
     )
 
 
@@ -175,7 +160,7 @@ def unfollow_action(organizer_id: int):
     else:
         flash("Bu organizatörü zaten takip etmiyordun.", "info")
 
-    return redirect(_safe_redirect_target(url_for("organizers.following_page")))
+    return redirect(previous_page(url_for("organizers.following_page")))
 
 
 @organizers_bp.get("/following")
@@ -223,7 +208,7 @@ def top_page():
 # ORGANIZER PROFILE CRUD (FR-07): Apply, Edit own profile, Withdraw pending
 # ---------------------------------------------------------------------------
 def _profile_error() -> str | None:
-    """Length and e-mail check of the apply / edit form (crud/organizer_profile.py trims the same way)."""
+    """Length, e-mail and website check of the apply / edit form (crud/organizer_profile.py trims the same way)."""
     limits = (("Görünen ad", "display_name", 100), ("İletişim e-postası", "contact_email", 255),
               ("Web sitesi", "website", 255))
     error = length_error(*((label, (request.form.get(field) or "").strip(), limit)
@@ -231,7 +216,7 @@ def _profile_error() -> str | None:
     email = (request.form.get("contact_email") or "").strip()
     if error is None and email and not re.search(r".@.+\..", email):  # organizer_profile_email_format
         error = "Geçerli bir iletişim e-postası yaz."
-    return error
+    return error or website_error((request.form.get("website") or "").strip())
 
 
 def _render_my_profile(form: dict):

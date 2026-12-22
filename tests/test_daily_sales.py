@@ -52,7 +52,7 @@ def test_days_running_total_and_page(client, org, buyer, make_event):  # noqa: F
 
     login(client, org)
     table = cells(client.get(f"/events/{event_id}/sales").get_data(as_text=True))
-    assert table[1] == ["2026-03-01", "2", "3", "430,50 ₺", "3"]
+    assert table[1] == ["01.03.2026", "2", "3", "430,50 ₺", "3"]
     assert table[-1] == ["Toplam", "3", "6", "730,50 ₺", "6"]
 
 

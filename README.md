@@ -32,7 +32,7 @@ All events, people and sales in the pictures are generated sample data.
 - See "people who bought this also bought" suggestions on event pages
 
 **User**
-- Buy up to 10 tickets in one order, pay, get a refund before the event starts, rename a ticket
+- Buy up to 10 tickets per event, pay within 15 minutes, get a refund before the event starts, rename a ticket
 - Save favorite events with a note, follow organizers, get a personal event feed
 - Apply to become an organizer
 

@@ -91,7 +91,7 @@ def delete_category(category_id: int) -> str:
 
     Returns "deleted", "in_use" (at least one event references it) or
     "not_found". The NOT EXISTS check gives the normal answer; the
-    ForeignKeyViolation branch covers an event added at the same moment
+    except branch covers an event added at the same moment
     (event.category_id is ON DELETE RESTRICT)."""
     delete_sql = """
         DELETE FROM category c
@@ -108,7 +108,7 @@ def delete_category(category_id: int) -> str:
                 return "deleted"
             cur.execute(exists_sql, params)
             return "in_use" if cur.fetchone() is not None else "not_found"
-    except errors.ForeignKeyViolation:
+    except (errors.ForeignKeyViolation, errors.RestrictViolation):  # the second one from PostgreSQL 18
         return "in_use"
 
 
