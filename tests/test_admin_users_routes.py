@@ -65,7 +65,7 @@ def test_filters_and_paging(client, make_user):
     assert client.get("/admin/users?page=2").status_code == 200
     assert client.get("/admin/users?page=abc").status_code == 200
     assert client.get("/admin/users?page=-5&role=nonsense&status=maybe").status_code == 200
-    assert "No users match" in client.get("/admin/users?q=zzzz-no-such-user").get_data(as_text=True)
+    assert "Bu filtrelerle eşleşen kullanıcı bulunamadı" in client.get("/admin/users?q=zzzz-no-such-user").get_data(as_text=True)
 
 
 def test_role_change_flow(client, make_user):
@@ -82,7 +82,7 @@ def test_role_change_flow(client, make_user):
 
     page = client.get(f"/admin/users?q={admin['email']}").get_data(as_text=True)
     assert f"/admin/users/{admin['user_id']}/role" not in page
-    assert "(you)" in page
+    assert "(sen)" in page
 
 
 def test_tampered_inputs(client, make_user):
@@ -130,7 +130,7 @@ def test_delete_vs_deactivate_message(client, make_user):
     event_id = run_sql("SELECT event_id FROM event WHERE status = 'published' LIMIT 1")[0][0]
     run_sql("INSERT INTO favorite (user_id, event_id) VALUES (%(u)s, %(e)s)", {"u": fan["user_id"], "e": event_id})
     client.post(f"/admin/users/{fan['user_id']}/delete")
-    assert any("deleted" in msg for _, msg in flashes(client))
+    assert any("Kullanıcı silindi." in msg for _, msg in flashes(client))
     assert run_sql("SELECT 1 FROM favorite WHERE user_id = %(id)s", {"id": fan["user_id"]}) == []
 
     buyer = run_sql("""SELECT u.user_id FROM users u WHERE u.role = 'user' AND u.is_active
@@ -138,9 +138,9 @@ def test_delete_vs_deactivate_message(client, make_user):
     login(client, admin["user_id"])
     try:
         client.post(f"/admin/users/{buyer}/delete")
-        assert any("deactivated" in msg for _, msg in flashes(client))
+        assert any("hesap silinmedi, pasife alındı" in msg for _, msg in flashes(client))
         login(client, admin["user_id"])
         client.post(f"/admin/users/{buyer}/delete")
-        assert any("already deactivated" in msg for _, msg in flashes(client))
+        assert any("hesabı zaten pasif" in msg for _, msg in flashes(client))
     finally:
         run_sql("UPDATE users SET is_active = TRUE WHERE user_id = %(id)s", {"id": buyer})

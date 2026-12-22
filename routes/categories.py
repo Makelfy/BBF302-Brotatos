@@ -33,11 +33,11 @@ def _read_form() -> tuple[str, str, str | None]:
     name = (request.form.get("name") or "").strip()
     description = (request.form.get("description") or "").strip()
     if "\x00" in name or "\x00" in description:
-        return name, description, "Category name and description cannot contain NUL characters."
+        return name, description, "Kategori adı ve açıklaması geçersiz karakter içeriyor."
     if not name:
-        return name, description, "Category name is required."
+        return name, description, "Kategori adı zorunlu."
     if len(name) > NAME_MAX_LENGTH:
-        return name, description, f"Category name can be at most {NAME_MAX_LENGTH} characters."
+        return name, description, f"Kategori adı en fazla {NAME_MAX_LENGTH} karakter olabilir."
     return name, description, None
 
 
@@ -83,12 +83,12 @@ def create_action():
     try:
         create_category(name, description)
     except DuplicateCategory:
-        flash(f"A category named '{name}' already exists (names are case-insensitive).", "error")
+        flash(f"'{name}' adlı bir kategori zaten var (büyük/küçük harf fark etmez).", "error")
         return _render_admin_page(form=request.form, status=409)
-    except psycopg.errors.CheckViolation as exc:
-        flash(f"Invalid category data: {exc.diag.constraint_name or exc}", "error")
+    except psycopg.errors.CheckViolation:
+        flash("Kategori bilgileri geçersiz. Alanları kontrol edip tekrar dene.", "error")
         return _render_admin_page(form=request.form, status=400)
-    flash(f"Category '{name}' created.", "success")
+    flash(f"'{name}' adlı kategori eklendi.", "success")
     return redirect(url_for("categories.admin_page"))
 
 
@@ -108,14 +108,14 @@ def edit_page(category_id: int):
         if error is None:
             try:
                 if update_category(category_id, name, description):
-                    flash(f"Category '{name}' updated.", "success")
+                    flash(f"'{name}' adlı kategori güncellendi.", "success")
                     return redirect(url_for("categories.admin_page"))
                 abort(404)  # deleted between the GET and the POST
             except DuplicateCategory:
-                error = f"Another category is already named '{name}' (names are case-insensitive)."
+                error = f"'{name}' adlı başka bir kategori zaten var (büyük/küçük harf fark etmez)."
                 status = 409
-            except psycopg.errors.CheckViolation as exc:
-                error = f"Invalid category data: {exc.diag.constraint_name or exc}"
+            except psycopg.errors.CheckViolation:
+                error = "Kategori bilgileri geçersiz. Alanları kontrol edip tekrar dene."
         flash(error, "error")
         return render_template(
             "categories/edit.html", category=category, form=request.form,
@@ -137,9 +137,9 @@ def edit_page(category_id: int):
 def delete_action(category_id: int):
     result = delete_category(category_id)
     if result == "deleted":
-        flash(f"Category #{category_id} deleted.", "success")
+        flash(f"#{category_id} numaralı kategori silindi.", "success")
     elif result == "in_use":
-        flash("This category is used by at least one event, so it cannot be deleted.", "error")
+        flash("Bu kategori en az bir etkinlikte kullanıldığı için silinemez.", "error")
     else:
-        flash(f"Category #{category_id} was not found.", "error")
+        flash(f"#{category_id} numaralı kategori bulunamadı.", "error")
     return redirect(url_for("categories.admin_page"))

@@ -116,7 +116,7 @@ def test_suspended_organizer_cannot_add_venue(client, make_user, make_profile):
                                             "district": "y", "city": "İstanbul", "capacity": "10"})
     assert resp.status_code == 302
     assert run_sql("SELECT 1 FROM venue WHERE name LIKE 'Pytest Blocked Hall%%'") == []
-    assert any("not verified" in m for m in flashes(client))
+    assert any("profilin onaylı değil" in m for m in flashes(client))
 
 
 def test_suspended_organizer_cannot_edit_own_venue(client, make_user, make_profile, make_event):
@@ -160,7 +160,7 @@ def test_no_ticket_category_for_started_event(client, make_user, make_profile, m
     client.post(f"/events/{event_id}/tickets",
                 data=category_form(NOW - timedelta(hours=1), sales_end=category_form(NOW)["sales_start"]))
     assert run_sql("SELECT 1 FROM ticket_category WHERE event_id = %(e)s", {"e": event_id}) == []
-    assert any("already started" in m for m in flashes(client))
+    assert any("Bu etkinlik başladığı için" in m for m in flashes(client))
 
 
 def test_quota_capped_by_venue_capacity(make_user, make_profile, make_event):

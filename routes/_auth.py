@@ -18,7 +18,7 @@ def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if current_user() is None:
-            flash("Please sign in to access this page.", "error")
+            flash("Bu sayfayı görmek için giriş yap.", "error")
             return redirect(url_for("organizers.login_page"))
         return view(*args, **kwargs)
 
@@ -31,7 +31,7 @@ def roles_required(*allowed_roles: str):
         def wrapped(*args, **kwargs):
             user = current_user()
             if user is None:
-                flash("Please sign in to access this page.", "error")
+                flash("Bu sayfayı görmek için giriş yap.", "error")
                 return redirect(url_for("organizers.login_page"))
             if user["role"] not in allowed_roles:
                 abort(403)

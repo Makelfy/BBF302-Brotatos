@@ -60,9 +60,9 @@ def test_every_post_form_has_a_token():
 def test_page_language_skip_link_and_flash_roles(client):
     page = client.get("/profile", follow_redirects=True).get_data(as_text=True)
     assert '<html lang="tr">' in page and 'href="#main-content"' in page
-    assert re.search(r'class="flash flash-error" lang="en" role="alert"', page)
+    assert re.search(r'class="flash flash-error" role="alert"', page)
     token = TOKEN.search(page)[1]
     page = client.post("/logout", data={"csrf_token": token}, follow_redirects=True).get_data(as_text=True)
-    assert re.search(r'class="flash flash-info" lang="en" role="status"', page)
+    assert re.search(r'class="flash flash-info" role="status"', page)
     css = client.get("/static/yerel.css").get_data(as_text=True)
     assert "prefers-reduced-motion: reduce" in css

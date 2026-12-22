@@ -163,7 +163,7 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
         )
         venue = cur.fetchone()
         if venue is None:
-            raise EventUpdateError("Selected venue does not exist.")
+            raise EventUpdateError("Seçtiğin mekân bulunamadı.")
 
         cur.execute(
             """
@@ -181,12 +181,12 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
 
         if total_quota > venue["capacity"]:
             raise EventUpdateError(
-                f"Selected venue capacity ({venue['capacity']}) is smaller than "
-                f"this event's existing ticket quota ({total_quota})."
+                f"Seçtiğin mekânın kapasitesi ({venue['capacity']}), "
+                f"bu etkinliğin toplam bilet kotasından ({total_quota}) düşük."
             )
         if tier_stats["starts_before_sales_end"]:
             raise EventUpdateError(
-                "Event start time cannot be earlier than the latest ticket sales end "
+                "Etkinlik, son bilet satışı bitmeden başlayamaz "
                 f"({max_sales_end.strftime('%Y-%m-%d %H:%M %Z')})."
             )
 
