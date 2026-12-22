@@ -40,7 +40,7 @@
 
     {% if profile.verified_at %}
       <p class="muted">
-        Onay tarihi · {{ profile.verified_at.strftime('%Y-%m-%d %H:%M UTC') }}
+        Onay tarihi · {{ profile.verified_at.strftime('%Y-%m-%d %H:%M') }}
         {% if profile.verified_by_name %}· Onaylayan {{ profile.verified_by_name }}{% endif %}
       </p>
     {% endif %}
