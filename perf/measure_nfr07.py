@@ -181,9 +181,8 @@ def main() -> None:
         f"Median `Execution Time` of {RUNS} EXPLAIN ANALYZE runs after one warm-up run. "
         f"Target: under {LIMIT_MS} ms.",
         "",
-        "Event search: the full FR-01 search (keyword, category, date range, price range) is not in",
-        "the code yet, so the event search measured here is Q-08 (`list_events_with_tickets_left`),",
-        "the app's current search/filter page.",
+        "Q-08 uses the FR-01 search function without filters and with the İstanbul city filter.",
+        "These timings do not cover every combination of search filters.",
         "",
         "| Group | Query | Without NFR-07 indexes (ms) | With NFR-07 indexes (ms) | Under 300 ms |",
         "|---|---|---:|---:|:---:|",
@@ -198,7 +197,7 @@ def main() -> None:
         "## Plan of the one-organizer sales dashboard with indexes",
         "",
         "```json",
-        json.dumps(plan_org["Plan"], indent=1)[:6000],
+        json.dumps(plan_org["Plan"], indent=1),
         "```",
         "",
     ]

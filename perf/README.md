@@ -32,31 +32,32 @@ partial `event(start_datetime) WHERE status = 'published'`). `ticket_category(ev
 no extra index: the existing `UNIQUE (event_id, name)` constraint already builds a B-tree whose
 leading column is `event_id`, which serves every lookup and join on `event_id`.
 
-- Event search: Q-08 `list_events_with_tickets_left` (the app's search/filter page;
-  a full FR-01 keyword/category/date/price search is not in the code yet).
-- Organizer sales dashboard: Q-06 `sales_dashboard(organizer_id)`, plus the admin view
-  `sales_dashboard(None)`.
-- Extra: Furkan's Q-03 and Q-10.
+- Q-08 uses the FR-01 search function without filters and with city set to İstanbul.
+- Q-06 covers one organizer and the admin view across all organizers.
+- Q-03 and Q-10 are additional diagnostics.
 
-## Findings (20 December 2026, PostgreSQL 16, see NFR07_RESULTS.md)
+## Measurements on 22 December 2026
 
-- Event search (Q-08): about 30 ms. Passes.
-- Organizer sales dashboard for one organizer: 66–89 ms across runs. Passes.
-- Q-03 about 130 ms and Q-10 74–77 ms. Pass.
-- **Admin view of the sales dashboard (all organizers): about 1,800 ms. Fails.** The cause
-  is the nested query `oc.rate > (SELECT avg(o2.rate) FROM occupancy o2 WHERE
-  o2.organizer_id = oc.organizer_id)`: it runs once per result row (12,000 times),
-  each time scanning the 5,000-row `occupancy` CTE. Computing the organizer average once
-  with a window function in the `occupancy` CTE,
-  `avg(sum(s.sold)::numeric / NULLIF(sum(s.quota), 0)) OVER (PARTITION BY e.organizer_id) AS org_avg`,
-  and comparing `oc.rate > oc.org_avg` returns exactly the same 12,000 rows in about
-  74 ms. This is Nagehan's query, so it is left unchanged here and suggested to her.
-- The NFR-07 indexes change these timings by about 10% or less: at this volume every
-  measured query aggregates whole tables (all ticket categories or all tickets) before
-  filtering, so PostgreSQL chooses sequential scans. The indexes still matter for
-  single-event and single-organizer lookups (event detail, organizer pages, deleting a
-  category or venue checks `event.category_id` / `event.venue_id`).
-- These are local measurements (warm cache); absolute times on the shared Neon database
-  may differ.
-- The 10x data is generated with SQL instead of running the team seeders with a scale
-  factor (the proposal's wording), so no member's seeder had to change.
+Application code from `aa0c856`, local PostgreSQL 17.12, 10x synthetic data.
+Two complete executions on the same database gave the following indexed medians.
+[NFR07_RESULTS.md](NFR07_RESULTS.md) contains the second execution, including the
+unindexed comparison and the full one-organizer plan.
+
+| Query | Run 1 (ms) | Run 2 (ms) |
+|---|---:|---:|
+| Q-06 organizer | 22.9 | 27.2 |
+| Q-06 admin | 779.9 | 713.4 |
+| Q-08 all | 255.3 | 289.2 |
+| Q-08 İstanbul | 160.8 | 261.9 |
+| Q-03 extra | 648.1 | 1008.5 |
+| Q-10 extra | 368.2 | 634.0 |
+
+The earlier indexed admin measurement was 1,813.2 ms on PostgreSQL 16.15.
+The current query computes the organizer average with a window function.
+The admin plan returned 12,000 rows and used WindowAgg. The machines and
+PostgreSQL versions differ, so the change in timing cannot be attributed
+solely to the query rewrite.
+
+The admin view exceeded 300 ms in both runs. Repeat on the original
+benchmark host before claiming a consistent pass. These are local SQL execution
+times, excluding network and page rendering. No Neon data was used.
