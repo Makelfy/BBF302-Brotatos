@@ -56,7 +56,9 @@
     </table>
 
     {% if order.status == 'pending' %}
-      <p class="flash flash-info" style="margin-top: 1rem;">Biletlerin ayrıldı. Ödemeyi tamamlayabilir veya siparişi silebilirsin.</p>
+      <p class="flash flash-info" style="margin-top: 1rem;">Biletlerin ayrıldı. Son ödeme saati: <strong>{{ order.pay_until.strftime('%H:%M') }}</strong>. Bu saate kadar ödenmezse sipariş iptal olur.</p>
+    {% elif order.status == 'cancelled' and order.event_status != 'cancelled' %}
+      <p class="flash flash-info" style="margin-top: 1rem;">Ödeme süresi dolduğu için bu sipariş iptal edildi.</p>
     {% endif %}
 
     <h2>Biletler</h2>
