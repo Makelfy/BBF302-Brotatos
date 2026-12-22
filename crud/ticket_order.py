@@ -260,13 +260,14 @@ def refund_order(order_id: int, user_id: int) -> bool:
         return True
 
 
-def rename_ticket(ticket_id: int, user_id: int, attendee_name: str) -> bool:
-    """change the attendee name on a valid ticket of the user, until the event starts."""
+def rename_ticket(order_id: int, ticket_id: int, user_id: int, attendee_name: str) -> bool:
+    """change the attendee name on a valid ticket of this order of the user, until the event starts."""
     sql = """
         UPDATE ticket t
         SET user_name = trim(%(name)s)
         FROM ticket_order o
         WHERE t.ticket_id = %(ticket_id)s
+          AND t.order_id = %(order_id)s
           AND o.order_id = t.order_id
           AND o.user_id = %(user_id)s
           AND t.status = 'valid'
@@ -277,7 +278,8 @@ def rename_ticket(ticket_id: int, user_id: int, attendee_name: str) -> bool:
         RETURNING t.ticket_id
     """
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(sql, {"ticket_id": ticket_id, "user_id": user_id, "name": attendee_name})
+        cur.execute(sql, {"order_id": order_id, "ticket_id": ticket_id, "user_id": user_id,
+                          "name": attendee_name})
         return cur.fetchone() is not None
 
 

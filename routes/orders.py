@@ -117,7 +117,7 @@ def rename_ticket_action(order_id: int, ticket_id: int):
     name = (request.form.get("attendee_name") or "").strip()
     if not name or len(name) > 100:
         flash("Katılımcı adı 1-100 karakter olmalı.", "error")
-    elif rename_ticket(ticket_id, current_user()["user_id"], name):
+    elif rename_ticket(order_id, ticket_id, current_user()["user_id"], name):
         flash("Katılımcı adı güncellendi.", "success")
     else:
         flash("Bu bilet değiştirilemez (kullanılmış veya iptal edilmiş ya da etkinlik başlamış).", "error")
