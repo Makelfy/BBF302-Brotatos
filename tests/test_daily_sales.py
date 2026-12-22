@@ -9,23 +9,24 @@ from test_app_flows import admin, buy, buyer, client, one, org  # noqa: F401
 from test_nagehan_tickets_venues import add_category, login, make_event  # noqa: F401
 
 from crud.ticket_category import daily_sales
+from db import get_connection
 
 
-def add_order(user_id: int, category_id: int, prices: list[str], paid_at: str | None = None,
-              status: str = "paid", ticket_status: str = "valid") -> int:
-    """Insert an order with one ticket per price. paid_at is a time with its zone."""
-    order_id = one(
-        """INSERT INTO ticket_order (user_id, status, payment_method, created_at, paid_at, refunded_at)
-           VALUES (%(u)s, %(s)s::text, CASE WHEN %(p)s::text IS NOT NULL THEN 'wallet' END,
-                   COALESCE(%(p)s::timestamptz, now()), %(p)s::timestamptz,
-                   CASE WHEN %(s)s::text = 'refunded' THEN now() END)
-           RETURNING order_id""", u=user_id, s=status, p=paid_at)[0]
-    for price in prices:
-        run_sql("""INSERT INTO ticket (order_id, ticket_category_id, ticket_code, price_paid, user_name, status)
-                   VALUES (%(o)s, %(c)s, %(code)s, %(price)s, 'Pytest', %(s)s)""",
-                {"o": order_id, "c": category_id, "code": uuid.uuid4().hex[:16],
-                 "price": price, "s": ticket_status})
-    return order_id
+def add_order(user_id: int, tickets: list[tuple[int, str]], paid_at: str | None = None) -> int:
+    """Insert an order (paid if paid_at is given) and its (category, price) tickets in one
+    transaction, because an order without tickets is not allowed."""
+    with get_connection() as conn, conn.cursor() as cur:
+        order_id = cur.execute(
+            """INSERT INTO ticket_order (user_id, status, payment_method, created_at, paid_at)
+               VALUES (%(u)s, CASE WHEN %(p)s::text IS NULL THEN 'pending' ELSE 'paid' END,
+                       CASE WHEN %(p)s::text IS NOT NULL THEN 'wallet' END,
+                       COALESCE(%(p)s::timestamptz, now()), %(p)s::timestamptz)
+               RETURNING order_id""", {"u": user_id, "p": paid_at}).fetchone()[0]
+        for category_id, price in tickets:
+            cur.execute("""INSERT INTO ticket (order_id, ticket_category_id, ticket_code, price_paid, user_name)
+                           VALUES (%(o)s, %(c)s, %(code)s, %(price)s, 'Pytest')""",
+                        {"o": order_id, "c": category_id, "code": uuid.uuid4().hex[:16], "price": price})
+        return order_id
 
 
 def cells(html: str) -> list[list[str]]:
@@ -38,11 +39,9 @@ def test_days_running_total_and_page(client, org, buyer, make_event):  # noqa: F
     event_id, _ = make_event(org)
     standard, vip = add_category(event_id), add_category(event_id, name="VIP", price="250")
     # Two categories in one order must still count as one order.
-    first = add_order(buyer, standard, ["100", "100"], "2026-03-01 12:00+03")
-    run_sql("UPDATE ticket SET ticket_category_id = %(v)s, price_paid = 250 WHERE ticket_id = "
-            "(SELECT max(ticket_id) FROM ticket WHERE order_id = %(o)s)", {"v": vip, "o": first})
-    add_order(buyer, standard, ["80.50"], "2026-03-01 18:00+03")
-    add_order(buyer, standard, ["100", "100", "100"], "2026-03-04 09:00+03")
+    add_order(buyer, [(standard, "100"), (vip, "250")], "2026-03-01 12:00+03")
+    add_order(buyer, [(standard, "80.50")], "2026-03-01 18:00+03")
+    add_order(buyer, [(standard, "100")] * 3, "2026-03-04 09:00+03")
 
     rows = daily_sales(event_id, org)
     assert [tuple(r.values()) for r in rows] == [
@@ -61,8 +60,8 @@ def test_istanbul_day_boundary(org, buyer, make_event):  # noqa: F811
     """23:59 and 00:00 in Istanbul are both the same day in UTC, but two days here."""
     event_id, _ = make_event(org)
     category = add_category(event_id)
-    add_order(buyer, category, ["10"], "2026-03-01 20:59:59+00")  # 23:59:59 in Istanbul
-    add_order(buyer, category, ["20"], "2026-03-01 21:00:00+00")  # 00:00 the next day
+    add_order(buyer, [(category, "10")], "2026-03-01 20:59:59+00")  # 23:59:59 in Istanbul
+    add_order(buyer, [(category, "20")], "2026-03-01 21:00:00+00")  # 00:00 the next day
     assert [(r["day"], r["revenue"]) for r in daily_sales(event_id, org)] == [
         (date(2026, 3, 1), Decimal("10.00")), (date(2026, 3, 2), Decimal("20.00"))]
 
@@ -71,11 +70,13 @@ def test_pending_refunded_and_cancelled_are_not_counted(client, org, buyer, make
     event_id, _ = make_event(org)
     category = add_category(event_id)
     paid_at = "2026-03-01 12:00+03"
-    add_order(buyer, category, ["10"], status="pending")
-    add_order(buyer, category, ["10"], paid_at, status="refunded", ticket_status="cancelled")
+    add_order(buyer, [(category, "10")])  # pending
+    refunded, checked_in = (add_order(buyer, [(category, "10")], paid_at) for _ in range(2))
     # An event cancellation keeps a used ticket, but its order is refunded.
-    add_order(buyer, category, ["10"], paid_at, status="refunded")
-    add_order(buyer, category, ["10"], paid_at, ticket_status="cancelled")
+    run_sql("UPDATE ticket SET status = 'used', checked_in_at = now() WHERE order_id = %(o)s", {"o": checked_in})
+    run_sql("UPDATE ticket_order SET status = 'refunded', refunded_at = now() WHERE order_id = ANY(%(o)s)",
+            {"o": [refunded, checked_in]})
+    run_sql("UPDATE ticket SET status = 'cancelled' WHERE order_id = %(o)s", {"o": refunded})
     assert daily_sales(event_id, org) == []
     login(client, org)
     html = client.get(f"/events/{event_id}/sales").get_data(as_text=True)
@@ -107,7 +108,7 @@ def test_seed_event_matches_independent_sql():
 
 def test_access_and_links(client, org, admin, buyer, make_user, make_profile, make_event):  # noqa: F811
     event_id, _ = make_event(org)
-    add_order(buyer, add_category(event_id), ["10"], "2026-03-01 12:00+03")
+    add_order(buyer, [(add_category(event_id), "10")], "2026-03-01 12:00+03")
     other = make_user(role="organizer")["user_id"]
     make_profile(other)
     page = f"/events/{event_id}/sales"
