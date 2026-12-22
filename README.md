@@ -88,6 +88,18 @@ Built with **Python**, **Flask**, and **PostgreSQL** (`psycopg3`) using **100% r
    Open `http://127.0.0.1:5000` in your browser.
    Set `FLASK_DEBUG=1` in `.env` only if you want Flask's reloader during local development.
 
+## Tests (NFR-05)
+
+The tests insert and delete rows, so they only run against a **local**, seeded database
+(a remote `DATABASE_URL`, such as Neon, is refused):
+
+```bash
+uv sync                # also installs pytest and pytest-cov
+uv run pytest --cov    # fails below 80% coverage
+```
+
+Coverage, accessibility and Lighthouse results: [docs/NFR_EVIDENCE.md](docs/NFR_EVIDENCE.md).
+
 ## Demo Accounts (created by `python -m seed`)
 
 All three demo accounts use the password **`Brotatos123!`**:
