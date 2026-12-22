@@ -266,8 +266,9 @@ def delete_pending_order(order_id: int, user_id: int) -> bool:
 # ---------------------------------------------------------------- Q-08 -------
 
 # turkish upper and lower case letters, same order (used by translate() in sql).
-TR_UPPER = "ABCÇDEFGĞHIİJKLMNOÖPQRSŞTUÜVWXYZÂÎÛ"
-TR_LOWER = "abcçdefgğhıijklmnoöpqrsştuüvwxyzâîû"
+# I, İ and ı all become i, so "indie" finds "Indie" and "ışık" finds "IŞIK".
+TR_UPPER = "ABCÇDEFGĞHIİıJKLMNOÖPQRSŞTUÜVWXYZÂÎÛ"
+TR_LOWER = "abcçdefgğhiiijklmnoöpqrsştuüvwxyzâîû"
 assert len(TR_UPPER) == len(TR_LOWER)
 
 
