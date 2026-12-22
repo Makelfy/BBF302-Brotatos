@@ -30,6 +30,7 @@ The milestone of an early pull request is not always written in it; those are gr
 - Lowest price filter, attendance on "my tickets", deleting an organizer profile without events,
   SQL injection tests, unused code removed (#50)
 - Clearer messages for a wrong phone or website, one date format, redirects only inside the site (#53)
+- Venue search ignores letter case, clearer question before cancelling an event (#54)
 
 ## Milestone 3: web application (December 2026)
 

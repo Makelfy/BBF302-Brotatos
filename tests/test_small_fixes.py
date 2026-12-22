@@ -1,6 +1,8 @@
 """Redirects after a form, messages for a wrong phone or website, links to hidden pages
 and the lowest price on the organizer page."""
 import re
+import threading
+import time
 
 import pytest
 from conftest import run_sql
@@ -8,6 +10,8 @@ from test_app_flows import buy, buyer, client, one, org  # noqa: F401
 from test_nagehan_tickets_venues import add_category, flashes, login, make_event  # noqa: F401
 
 from app import app
+from crud.category import delete_category
+from db import get_connection
 from routes._redirect import previous_page
 
 
@@ -85,3 +89,23 @@ def test_organizer_page_price_and_past_counter(client, org, buyer, make_event): 
                WHERE event_id = %(e)s""", {"e": event_id})
     listed = [e for e in list_organizer_public_events(org) if not e["is_upcoming"]]
     assert get_organizer_public_profile(org)["past_event_count"] == len(listed) == 1  # a running event
+
+
+def test_category_gets_an_event_while_it_is_deleted(org, make_event):  # noqa: F811
+    event_id, _ = make_event(org)
+    old = one("SELECT category_id FROM event WHERE event_id = %(e)s", e=event_id)[0]
+    new = one("INSERT INTO category (name) VALUES ('Pytest race') RETURNING category_id")[0]
+    move = "UPDATE event SET category_id = %(c)s WHERE event_id = %(e)s"
+    results = []
+    try:
+        with get_connection() as conn:
+            conn.execute(move, {"c": new, "e": event_id})  # not committed: the delete does not see it and waits
+            thread = threading.Thread(target=lambda: results.append(delete_category(new)))
+            thread.start()
+            time.sleep(0.5)
+            assert not results
+        thread.join(20)
+        assert results == ["in_use"]
+    finally:
+        run_sql(move, {"c": old, "e": event_id})
+        run_sql("DELETE FROM category WHERE category_id = %(c)s", {"c": new})
