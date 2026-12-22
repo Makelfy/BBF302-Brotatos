@@ -4,7 +4,11 @@
 {% block content %}
 <p class="breadcrumb">Yönetim / Mekânlar</p>
 <div class="page-heading"><div><h1>Mekânlar</h1><p>Etkinlik alanlarını ve kapasitelerini yönet.</p></div>
-<a class="btn btn-primary" href="{{ url_for('venues.create_page') }}">+ Mekân ekle</a></div>
+{% if can_add %}
+<a class="btn btn-primary" href="{{ url_for('venues.create_page') }}">+ Mekân ekle</a>
+{% else %}
+<span class="muted">Organizatör profilin onaylı olmadığı için mekân ekleyemezsin.</span>
+{% endif %}</div>
 <div class="stats">
   <div class="stat"><strong>{{ venues|length }}</strong><span>Mekân</span></div>
   <div class="stat"><strong>{{ venues|sum(attribute='capacity') }}</strong><span>Toplam kapasite</span></div>

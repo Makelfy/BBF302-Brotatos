@@ -5,7 +5,10 @@
 <p class="breadcrumb">Bilet yönetimi</p>
   <div class="card workspace-card">
     <h1 style="margin: 0 0 0.25rem 0;">{{ "Satış paneli" if is_admin else "Satışlarım" }}</h1>
-    <p class="muted">Satışlara yalnızca ödenmiş siparişlerin iptal edilmemiş biletleri dahildir.</p>
+    <p class="muted">
+      Satılan: ödenmiş siparişlerin biletleri. Rezerve: henüz ödenmemiş siparişlerin biletleri.
+      İkisi de koltuk tutar; kalan = kota − satılan − rezerve.
+    </p>
 
   </div>
   <div class="stats">
@@ -37,6 +40,7 @@
             <th>Bilet türü</th>
             <th>Fiyat</th>
             <th>Satılan</th>
+            <th>Rezerve (ödenmemiş)</th>
             <th>Kalan</th>
             <th>Gelir</th>
             <th>Giriş</th>
@@ -48,6 +52,7 @@
               <td>{{ c.ticket_category }}</td>
               <td>{{ money(c.price) }}</td>
               <td>{{ c.sold }} / {{ c.quota }}</td>
+              <td>{{ c.reserved }}</td>
               <td>{{ c.remaining }}</td>
               <td>{{ money(c.revenue) }}</td>
               <td class="muted">{{ c.checkin_pct ~ '%' if c.checkin_pct is not none else '—' }}</td>
