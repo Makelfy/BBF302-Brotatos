@@ -1,6 +1,6 @@
-# yerel.
+# Brotatos
 
-**yerel.** ("local" in Turkish) is a web site for finding local events, buying tickets and selling them as an organizer.
+**Brotatos** is a web site for finding events, buying tickets and selling them as an organizer.
 
 [![CI](https://github.com/Makelfy/BBF302-Brotatos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Makelfy/BBF302-Brotatos/actions/workflows/ci.yml)
 [![Coverage: 92%](https://img.shields.io/badge/coverage-92%25-brightgreen)](#tests-and-coverage)

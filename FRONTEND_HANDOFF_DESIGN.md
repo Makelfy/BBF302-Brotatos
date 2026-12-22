@@ -1,4 +1,4 @@
-# yerel. · Flask frontend
+# Brotatos · Flask frontend
 
 Base commit `ec67167cae3f722c3c797ad036d29095665a8f5d` on Makelfy/BBF302-Brotatos. The package contains only changed or added files. Keep the existing routes, CRUD modules, unchanged templates and static files. No Node build, dependency changes or database migration are needed. Review any overlapping templates before applying the patch.
 
@@ -14,7 +14,7 @@ Base commit `ec67167cae3f722c3c797ad036d29095665a8f5d` on Makelfy/BBF302-Brotato
 
 ## Applying V5
 
-- For furkan/frontend-v4 at 97ade88, use git apply --check and then git apply --index with Yerel_V4_to_V5.patch. This removes the obsolete templates/403.html.
+- For furkan/frontend-v4 at 97ade88, use git apply --check and then git apply --index with the V4-to-V5 patch. This removes the obsolete templates/403.html.
 - For a clean checkout at ec67167, overlay the full ZIP instead. Keep unrelated files. Do not overlay this archive on a newer main without reconciling overlapping changes.
 - Keep the standalone preview outside the project. It simulates navigation with sample accounts and does not write data.
 - PR #25 and #27 were tested in a separate working copy with mock data. Their Python changes are not in this frontend delivery. Preserve the secret key check, role helpers, event completion, accessibility landmarks and shared HTTP error handlers on integration.

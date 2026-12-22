@@ -233,21 +233,38 @@ def publish_event(event_id: int, organizer_id: int | None) -> bool:
     """'draft' -> 'published', only for an event that has not started yet and
     whose organizer is verified (also when an admin publishes it).
     Raises EventUpdateError if another published event overlaps at the venue."""
-    sql = f"""
-        UPDATE event e SET status = 'published'
-        WHERE e.event_id = %(event_id)s
-          AND {OWNER_FILTER}
-          AND {ORGANIZER_VERIFIED}
-          AND e.status = 'draft'
-          AND e.start_datetime > now()
-        RETURNING e.event_id
-    """
-    try:
-        with get_connection() as conn, conn.cursor() as cur:
-            cur.execute(sql, {"event_id": event_id, "organizer_id": organizer_id})
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT e.venue_id
+            FROM event e
+            WHERE e.event_id = %(event_id)s
+              AND {OWNER_FILTER}
+              AND {ORGANIZER_VERIFIED}
+              AND e.status = 'draft'
+              AND e.start_datetime > now()
+            FOR UPDATE
+            """,
+            {"event_id": event_id, "organizer_id": organizer_id},
+        )
+        row = cur.fetchone()
+        if row is None:
+            return False
+
+        # Serialize concurrent publishes on the same venue (lock order: event -> venue)
+        # so the GiST exclusion constraint raises ExclusionViolation instead of deadlocking.
+        cur.execute(
+            "SELECT 1 FROM venue WHERE venue_id = %(venue_id)s FOR UPDATE",
+            {"venue_id": row[0]},
+        )
+        try:
+            cur.execute(
+                "UPDATE event SET status = 'published' WHERE event_id = %(event_id)s RETURNING event_id",
+                {"event_id": event_id},
+            )
             return cur.fetchone() is not None
-    except errors.ExclusionViolation as exc:
-        raise EventUpdateError(VENUE_TAKEN) from exc
+        except errors.ExclusionViolation as exc:
+            raise EventUpdateError(VENUE_TAKEN) from exc
 
 
 def cancel_event(event_id: int, organizer_id: int | None) -> bool:
