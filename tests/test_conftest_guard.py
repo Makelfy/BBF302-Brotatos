@@ -9,9 +9,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def run_pytest(env_url: str | None) -> subprocess.CompletedProcess:
-    env = {k: v for k, v in os.environ.items() if k != "DATABASE_URL"}
-    if env_url is not None:
-        env["DATABASE_URL"] = env_url
+    # empty instead of missing: otherwise python-dotenv would read the address from .env
+    env = {**os.environ, "DATABASE_URL": env_url or ""}
     return subprocess.run(
         [sys.executable, "-m", "pytest", "tests/test_nfr07_indexes.py", "-q", "-p", "no:cacheprovider"],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=120,
