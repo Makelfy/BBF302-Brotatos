@@ -252,6 +252,10 @@ textarea.input {
   text-transform: uppercase;
   color: #405247;
 }
+.table th[scope="row"] {
+  font-size: 14px;
+  text-transform: none;
+}
 .table td {
   padding: 18px;
   border-top: 1px solid var(--line);
@@ -679,6 +683,13 @@ textarea.input {
   }
   .table thead {
     display: none;
+  }
+  /* Row headings and the totals row (daily sales) stack like the cells. */
+  .table caption,
+  .table tfoot,
+  .table th[scope="row"] {
+    display: block;
+    width: 100%;
   }
   .table tr {
     background: #fff;
