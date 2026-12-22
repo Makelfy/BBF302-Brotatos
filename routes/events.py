@@ -33,6 +33,7 @@ from crud.ticket_category import list_ticket_categories
 from crud.venue import list_venues
 from db import get_connection
 from routes._auth import current_user, login_required, roles_required
+from routes._input import date_error, length_error, parse_id
 from routes.venues import is_verified_actor
 
 events_bp = Blueprint("events", __name__)
@@ -85,6 +86,18 @@ def _format_datetime_input(dt: datetime | None) -> str:
     if dt is None:
         return ""
     return dt.astimezone(ISTANBUL).strftime("%Y-%m-%dT%H:%M")
+
+
+def _input_error(title: str, start: datetime, end: datetime,
+                 old_start: datetime | None = None) -> str | None:
+    """Title length and date limits. The start must be in the future, except when an
+    edit leaves it as it was (old_start), so the other fields can still be changed."""
+    error = length_error(("Etkinlik adı", title, 150))
+    if error is None and start != old_start:
+        error = date_error("Başlangıç", start)
+        if error is None and start <= datetime.now(timezone.utc):
+            error = "Başlangıç gelecekte bir tarih olmalı."
+    return error or date_error("Bitiş", end)
 
 
 def _can_manage_event(user: dict | None, event: dict) -> bool:
@@ -185,10 +198,10 @@ def create_page():
         end_dt = _parse_local_datetime(request.form.get("end_datetime"))
 
         try:
-            venue_id = int(request.form.get("venue_id") or "")
-            category_id = int(request.form.get("category_id") or "")
+            venue_id = parse_id(request.form.get("venue_id"))
+            category_id = parse_id(request.form.get("category_id"))
             organizer_id = (
-                int(request.form.get("organizer_id") or "")
+                parse_id(request.form.get("organizer_id"))
                 if is_admin
                 else user["user_id"]
             )
@@ -206,6 +219,19 @@ def create_page():
 
         if not title or start_dt is None or end_dt is None:
             flash("Title, start date/time, and end date/time are required.", "error")
+            return render_template(
+                "events/form.html",
+                mode="create",
+                form=request.form,
+                venues=venues,
+                categories=categories,
+                organizers=organizers,
+                is_admin=is_admin,
+            )
+
+        error = _input_error(title, start_dt, end_dt)
+        if error:
+            flash(error, "error")
             return render_template(
                 "events/form.html",
                 mode="create",
@@ -287,8 +313,8 @@ def edit_page(event_id: int):
         end_dt = _parse_local_datetime(request.form.get("end_datetime"))
 
         try:
-            venue_id = int(request.form.get("venue_id") or "")
-            category_id = int(request.form.get("category_id") or "")
+            venue_id = parse_id(request.form.get("venue_id"))
+            category_id = parse_id(request.form.get("category_id"))
         except ValueError:
             flash("Please select a valid venue and category.", "error")
             return render_template(
@@ -304,6 +330,26 @@ def edit_page(event_id: int):
 
         if not title or start_dt is None or end_dt is None:
             flash("Title, start date/time, and end date/time are required.", "error")
+            return render_template(
+                "events/form.html",
+                mode="edit",
+                event=event,
+                form=request.form,
+                venues=venues,
+                categories=categories,
+                organizers=[],
+                is_admin=(user["role"] == "admin"),
+            )
+
+        # The form shows minutes only: a date the user did not touch keeps its exact old value.
+        if request.form["start_datetime"] == _format_datetime_input(event["start_datetime"]):
+            start_dt = event["start_datetime"]
+        if request.form["end_datetime"] == _format_datetime_input(event["end_datetime"]):
+            end_dt = event["end_datetime"]
+
+        error = _input_error(title, start_dt, end_dt, old_start=event["start_datetime"])
+        if error:
+            flash(error, "error")
             return render_template(
                 "events/form.html",
                 mode="edit",

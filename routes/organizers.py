@@ -7,6 +7,7 @@ All database interactions delegate to raw-SQL functions in:
 """
 from __future__ import annotations
 
+import re
 from urllib.parse import urlsplit
 
 import psycopg
@@ -38,6 +39,7 @@ from crud.organizer_profile import (
 )
 from crud.users import authenticate
 from routes._auth import login_required, roles_required
+from routes._input import length_error
 
 organizers_bp = Blueprint("organizers", __name__)
 
@@ -219,9 +221,20 @@ def top_page():
 # ---------------------------------------------------------------------------
 # ORGANIZER PROFILE CRUD (FR-07): Apply, Edit own profile, Withdraw pending
 # ---------------------------------------------------------------------------
-@organizers_bp.get("/organizers/me")
-@login_required
-def my_profile_page():
+def _profile_error() -> str | None:
+    """Length and e-mail check of the apply / edit form (crud/organizer_profile.py trims the same way)."""
+    limits = (("Görünen ad", "display_name", 100), ("İletişim e-postası", "contact_email", 255),
+              ("Web sitesi", "website", 255))
+    error = length_error(*((label, (request.form.get(field) or "").strip(), limit)
+                           for label, field, limit in limits))
+    email = (request.form.get("contact_email") or "").strip()
+    if error is None and email and not re.search(r".@.+\..", email):  # organizer_profile_email_format
+        error = "Geçerli bir iletişim e-postası yaz."
+    return error
+
+
+def _render_my_profile(form: dict):
+    """form: the values just typed (after an error), or {} to show the stored profile."""
     user = _require_user()
     profile = get_organizer_profile(user["user_id"])
     follower_count = get_follower_count(user["user_id"]) if profile else 0
@@ -229,7 +242,14 @@ def my_profile_page():
         "organizers/me.html",
         profile=profile,
         follower_count=follower_count,
+        form=form,
     )
+
+
+@organizers_bp.get("/organizers/me")
+@login_required
+def my_profile_page():
+    return _render_my_profile({})
 
 
 @organizers_bp.post("/organizers/apply")
@@ -240,6 +260,11 @@ def apply_action():
     if not display_name:
         flash("Display name is required.", "error")
         return redirect(url_for("organizers.my_profile_page"))
+
+    error = _profile_error()
+    if error:
+        flash(error, "error")
+        return _render_my_profile(request.form)
 
     try:
         apply_organizer(
@@ -266,6 +291,11 @@ def edit_own_action():
     if not display_name:
         flash("Display name cannot be blank.", "error")
         return redirect(url_for("organizers.my_profile_page"))
+
+    error = _profile_error()
+    if error:
+        flash(error, "error")
+        return _render_my_profile(request.form)
 
     try:
         updated = update_organizer_profile(

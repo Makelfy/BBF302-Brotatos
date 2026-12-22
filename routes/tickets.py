@@ -35,6 +35,7 @@ from crud.ticket_category import (
 )
 from crud.venue import get_venue
 from routes._auth import current_user, roles_required
+from routes._input import date_error, length_error, max_number_error, price_error
 from routes.venues import is_verified_actor
 from routes.events import ISTANBUL, _can_manage_event, _format_datetime_input, _parse_local_datetime
 
@@ -85,6 +86,13 @@ def _read_form() -> tuple[dict, str | None]:
     try:
         values["price"] = Decimal((request.form.get("price") or "").replace(",", "."))
         values["quota"] = int(request.form.get("quota") or "")
+        error = (length_error(("Ad", values["name"], 50))
+                 or price_error(values["price"])
+                 or max_number_error("Kota", values["quota"])
+                 or date_error("Satış başlangıcı", values["sales_start"])
+                 or date_error("Satış bitişi", values["sales_end"]))
+        if error:
+            return values, error
     except (InvalidOperation, ValueError):
         return values, "Price must be a number and quota a whole number."
     if values["price"] < 0 or values["quota"] <= 0:
