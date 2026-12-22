@@ -72,7 +72,7 @@ def register_page():
         except EmailAlreadyExists:
             flash("Bu e-posta ile açılmış bir hesap zaten var.", "error")
         except psycopg.errors.CheckViolation:
-            flash("Kayıt bilgileri geçersiz. E-posta adresini ve telefonu kontrol et (örnek telefon: +905551234567).", "error")
+            flash("Kayıt bilgileri geçersiz. Ad soyad ve e-posta adresini kontrol et.", "error")
 
         return render_template("users/register.html", form=request.form)
 
@@ -111,8 +111,7 @@ def edit_profile_action():
         else:
             flash("Profilin güncellendi.", "success")
     except psycopg.errors.CheckViolation:
-        flash("Telefon geçersiz. Örnek: +905551234567", "error")
-        return render_template("users/profile.html", user=user, form=request.form)
+        flash("Profil bilgileri geçersiz. Alanları kontrol edip tekrar dene.", "error")
 
     return redirect(url_for("users.profile_page"))
 

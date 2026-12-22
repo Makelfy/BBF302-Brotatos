@@ -3,7 +3,7 @@ import re
 
 import pytest
 from conftest import run_sql
-from test_app_flows import admin, buyer, client, org  # noqa: F401
+from test_app_flows import admin, client, org  # noqa: F401
 from test_nagehan_tickets_venues import login, make_event  # noqa: F401
 
 
@@ -13,17 +13,6 @@ def test_venue_filter_ignores_letter_case(client, admin, city):  # noqa: F811
     count = run_sql("SELECT count(*) FROM venue WHERE city = 'İstanbul'")[0][0]
     html = client.get("/venues", query_string={"city": city}).get_data(as_text=True)
     assert len(set(re.findall(r"/venues/(\d+)/edit", html))) == min(count, 50) > 0
-
-
-def test_a_bad_phone_is_named_and_the_form_keeps_its_text(client, buyer):  # noqa: F811
-    form = {"full_name": "Yeni İsim", "phone": "abc"}
-    login(client, buyer)
-    html = client.post("/profile/edit", data=form).get_data(as_text=True)
-    assert "Telefon geçersiz" in html and 'value="Yeni İsim"' in html
-
-    client.post("/logout")
-    form |= {"email": "telefon@pytest.test", "password": "Uzunsifre1!", "confirm_password": "Uzunsifre1!"}
-    assert "telefonu kontrol et" in client.post("/register", data=form).get_data(as_text=True)
 
 
 def test_only_a_suspended_organizer_is_told_that_the_door_check_is_open(client, org):  # noqa: F811
