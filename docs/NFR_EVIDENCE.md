@@ -4,7 +4,7 @@ Measured on 22 December 2026 with a local PostgreSQL 17 database filled by `pyth
 
 ## NFR-05: test coverage
 
-`uv run pytest --cov`: **more than 340 tests passed, 96% coverage** (statements and branches of
+`uv run pytest --cov`: **372 tests passed, 96% coverage** (statements and branches of
 `app.py`, `db.py`, `crud/` and `routes/`). The run fails below 80%.
 
 | File | Coverage |
@@ -12,11 +12,11 @@ Measured on 22 December 2026 with a local PostgreSQL 17 database filled by `pyth
 | app.py | 93% |
 | crud/admin_users.py | 97% |
 | crud/attendee.py | 97% |
-| crud/category.py | 96% |
+| crud/category.py | 100% |
 | crud/event.py | 100% |
 | crud/favorite.py | 95% |
 | crud/follow.py | 96% |
-| crud/organizer_profile.py | 100% |
+| crud/organizer_profile.py | 98% |
 | crud/ticket_category.py | 93% |
 | crud/ticket_order.py | 99% |
 | crud/users.py | 100% |
@@ -25,14 +25,15 @@ Measured on 22 December 2026 with a local PostgreSQL 17 database filled by `pyth
 | routes/_auth.py | 100% |
 | routes/_csrf.py | 100% |
 | routes/_input.py | 100% |
+| routes/_redirect.py | 100% |
 | routes/admin_users.py | 96% |
 | routes/categories.py | 93% |
-| routes/events.py | 98% |
-| routes/favorites.py | 99% |
+| routes/events.py | 97% |
+| routes/favorites.py | 100% |
 | routes/orders.py | 100% |
-| routes/organizers.py | 97% |
+| routes/organizers.py | 98% |
 | routes/tickets.py | 93% |
-| routes/users.py | 97% |
+| routes/users.py | 95% |
 | routes/venues.py | 93% |
 | TOTAL | 96% |
 

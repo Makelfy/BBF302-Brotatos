@@ -247,7 +247,7 @@ def refund_order(order_id: int, user_id: int) -> bool:
                     {"order_id": order_id})
         cur.execute(f"""
             UPDATE ticket_order o
-            SET status = 'refunded', refunded_at = now()
+            SET status = 'refunded', refunded_at = clock_timestamp()
             WHERE o.order_id = %(order_id)s AND o.user_id = %(user_id)s
               AND {REFUNDABLE}
             RETURNING o.order_id
@@ -312,13 +312,14 @@ def cancel_orders_of_event(cur, event_id: int) -> None:
         WHERE tc.event_id = %(event_id)s
     """
     # pending first: an order that is being paid right now is waited for here, and the
-    # next statement then finds it as 'paid' and refunds it.
+    # next statement then finds it as 'paid' and refunds it. now() is the start of this
+    # transaction and can be before that payment, so refunded_at uses clock_timestamp().
     cur.execute(f"""
         UPDATE ticket_order SET status = 'cancelled'
         WHERE status = 'pending' AND order_id IN ({event_orders})
     """, {"event_id": event_id})
     cur.execute(f"""
-        UPDATE ticket_order SET status = 'refunded', refunded_at = now()
+        UPDATE ticket_order SET status = 'refunded', refunded_at = clock_timestamp()
         WHERE status = 'paid' AND order_id IN ({event_orders})
     """, {"event_id": event_id})
     # used tickets keep their check-in record; only valid ones are cancelled.

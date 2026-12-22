@@ -6,9 +6,10 @@ Milestone 2, section 8 (all FR-08, role Organizer or Admin):
   U  Edit / publish / cancel an event
   D  Delete an event
 
-Complex queries (Milestone 2/3, section 9):
+Complex queries:
   Q-01  Personalized event feed for a registered user (FR-06)
-  Q-02  "People who bought tickets for this event also bought..." co-purchase recommendations
+  Q-02  "People who bought tickets for this event also bought..." co-purchase recommendations.
+        It replaces the Q-02 of Milestone 2 (the organizer's event management list).
 
 Ownership: CRUD functions take `organizer_id`. An organizer passes their own user_id,
 so they can only touch their own events. An admin passes None to act on any event.
@@ -180,12 +181,18 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
             _check_new_start(start_datetime)
 
         # Edits at the same venue wait for each other here (as in publish_event), so an
-        # overlap raises ExclusionViolation instead of a deadlock.
+        # overlap raises ExclusionViolation instead of a deadlock. The old venue is locked
+        # too, always in id order: two events may swap their venues.
         cur.execute(
-            "SELECT capacity FROM venue WHERE venue_id = %(venue_id)s FOR NO KEY UPDATE",
-            {"venue_id": venue_id},
+            """
+            SELECT venue_id, capacity FROM venue
+            WHERE venue_id IN (%(new)s, %(old)s)
+            ORDER BY venue_id
+            FOR NO KEY UPDATE
+            """,
+            {"new": venue_id, "old": current["venue_id"]},
         )
-        venue = cur.fetchone()
+        venue = next((v for v in cur.fetchall() if v["venue_id"] == venue_id), None)
         if venue is None:
             raise EventUpdateError("Seçtiğin mekân bulunamadı.")
 

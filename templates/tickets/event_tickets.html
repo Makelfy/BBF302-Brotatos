@@ -17,7 +17,7 @@
             <th>Bilet türü</th>
             <th>Fiyat</th>
             <th>Kota</th>
-            <th>Satılan</th>
+            <th>Satılan + rezerve</th>
             <th>Kalan</th>
             <th>Satış dönemi</th>
             {% if can_manage and is_editable %}<th>İşlemler</th>{% endif %}
@@ -35,7 +35,7 @@
               </td>
               <td class="muted">
                 {{ c.sales_start.strftime('%d.%m.%Y %H:%M') }} → {{ c.sales_end.strftime('%d.%m.%Y %H:%M') }}
-                {% if c.on_sale %}<span class="badge badge-published">Satışta</span>{% endif %}
+                {% if c.on_sale and event.status == 'published' %}<span class="badge badge-published">Satışta</span>{% endif %}
               </td>
               {% if can_manage and is_editable %}
                 <td>
@@ -77,11 +77,11 @@
   {% if can_manage and is_editable %}
     <div class="card workspace-card">
       <h2 style="margin-top: 0;">
-        {% if edit_category %}Düzenle “{{ edit_category.name }}”{% else %}Bilet türü ekle{% endif %}
+        {% if edit_category %}“{{ edit_category.name }}” bilet türünü düzenle{% else %}Bilet türü ekle{% endif %}
       </h2>
       <p class="muted">
         Fiyat negatif olamaz. Kota en az 1 olmalı. Satış, etkinlik başlamadan önce bitmeli.
-        {% if edit_category %}En az {{ edit_category.sold }} bilet satıldığı için kota bu sayının altına düşemez.{% endif %}
+        {% if edit_category and edit_category.sold %}{{ edit_category.sold }} bilet satıldığı veya ayrıldığı için kota bu sayının altına düşemez.{% endif %}
       </p>
       <form method="post" action="{{ url_for('tickets.edit_page', event_id=event.event_id, ticket_category_id=edit_category.ticket_category_id) if edit_category else url_for('tickets.create_action', event_id=event.event_id) }}">{{ csrf_field() }}
         <label for="name">Ad *</label>

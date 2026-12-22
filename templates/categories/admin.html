@@ -97,7 +97,7 @@
               <td>{{ row.name }}</td>
               <td>{{ row.favorites }}</td>
               <td>{{ row.converted }}</td>
-              <td>{{ row.conversion_pct }}%</td>
+              <td>{{ pct(row.conversion_pct) }}</td>
             </tr>
           {% endfor %}
         </tbody>

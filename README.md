@@ -115,7 +115,7 @@ uv run python app.py
 ```
 
 Open <http://127.0.0.1:5000>. For automatic reload while coding, set `FLASK_DEBUG=1` in `.env`.
-The tables can also be created with `psql "$DATABASE_URL" -f sql/init.sql`.
+The tables can also be created with `psql -d brotatos -f sql/init.sql`.
 
 An older database may have published events that overlap at one venue. Then `db.py` stops; move them with
 `uv run python -m seed.fix_overlaps --apply` and run `db.py` again (without `--apply` it only lists them).
@@ -147,7 +147,7 @@ With pip, first run `pip install pytest pytest-cov`.
 The run fails if the total coverage is below **80%**. The same tests run in
 [GitHub Actions](.github/workflows/ci.yml) for every pull request, on a new PostgreSQL 17 database.
 
-Result on 22 December 2026: **more than 340 tests passed, 96% coverage** (lines and branches).
+Result on 22 December 2026: **372 tests passed, 96% coverage** (lines and branches).
 
 | Module | Coverage | Module | Coverage |
 | --- | ---: | --- | ---: |
@@ -155,15 +155,16 @@ Result on 22 December 2026: **more than 340 tests passed, 96% coverage** (lines 
 | `db.py` | 68% | `routes/_csrf.py` | 100% |
 | `crud/admin_users.py` | 97% | `routes/admin_users.py` | 96% |
 | `crud/attendee.py` | 97% | `routes/categories.py` | 93% |
-| `crud/category.py` | 96% | `routes/events.py` | 98% |
-| `crud/event.py` | 100% | `routes/favorites.py` | 99% |
+| `crud/category.py` | 100% | `routes/events.py` | 97% |
+| `crud/event.py` | 100% | `routes/favorites.py` | 100% |
 | `crud/favorite.py` | 95% | `routes/orders.py` | 100% |
-| `crud/follow.py` | 96% | `routes/organizers.py` | 97% |
-| `crud/organizer_profile.py` | 100% | `routes/tickets.py` | 93% |
-| `crud/ticket_category.py` | 93% | `routes/users.py` | 97% |
+| `crud/follow.py` | 96% | `routes/organizers.py` | 98% |
+| `crud/organizer_profile.py` | 98% | `routes/tickets.py` | 93% |
+| `crud/ticket_category.py` | 93% | `routes/users.py` | 95% |
 | `crud/ticket_order.py` | 99% | `routes/venues.py` | 93% |
-| `crud/users.py` | 100% | **Total** | **96%** |
-| `crud/venue.py` | 97% | `routes/_input.py` | 100% |
+| `crud/users.py` | 100% | `routes/_input.py` | 100% |
+| `crud/venue.py` | 97% | `routes/_redirect.py` | 100% |
+| | | **Total** | **96%** |
 
 What is tested:
 

@@ -247,9 +247,15 @@ def edit_page(event_id: int, ticket_category_id: int):
 @roles_required("organizer", "admin")
 def delete_action(event_id: int, ticket_category_id: int):
     user = current_user()
-    if not is_verified_actor(user):
-        flash(NOT_VERIFIED_MESSAGE, "error")
+    event = _load_event_or_404(event_id)
+    if not _can_manage_event(user, event):
+        abort(403)
+    blocked = _change_blocked(user, event)
+    if blocked:
+        flash(blocked, "error")
         return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
+    if all(c["ticket_category_id"] != ticket_category_id for c in list_ticket_categories(event_id)):
+        abort(404)
     if delete_ticket_category(ticket_category_id=ticket_category_id,
                               organizer_id=_owner_filter_id(user)):
         flash("Bilet türü silindi.", "success")

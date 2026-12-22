@@ -1,5 +1,5 @@
 """NFR-05 automated Flask route, RBAC (NFR-02), security header, responsive
-viewport (NFR-03), and accessibility (NFR-08) tests.
+viewport (NFR-08), and accessibility (NFR-03) tests.
 """
 from __future__ import annotations
 
@@ -44,9 +44,9 @@ class OrganizerRoutesAndNfrTests(unittest.TestCase):
                 "strict-origin-when-cross-origin",
             )
             html = resp.get_data(as_text=True)
-            # NFR-03 responsive viewport meta tag
+            # NFR-08 responsive viewport meta tag
             self.assertIn('name="viewport"', html)
-            # NFR-08 accessibility landmarks & skip link
+            # NFR-03 accessibility landmarks & skip link
             self.assertIn('class="skip-link"', html)
             self.assertIn('id="main-content"', html)
             self.assertIn('aria-label="Ana menü"', html)

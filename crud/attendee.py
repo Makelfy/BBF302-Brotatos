@@ -21,6 +21,7 @@ from datetime import timedelta
 
 from psycopg.rows import dict_row
 
+from crud.venue import contains
 from db import get_connection
 
 # Doors open this long before the event starts; check-in closes when the event ends.
@@ -109,9 +110,9 @@ def list_attendees(event_id: int, organizer_id: int | None,
         {ATTENDEE_FROM.format(owner=OWNER_FILTER)}
           AND (%(status)s::varchar IS NULL OR t.status = %(status)s)
           AND (%(search)s::varchar IS NULL
-               OR t.ticket_code ILIKE '%%' || %(search)s || '%%'
-               OR t.user_name   ILIKE '%%' || %(search)s || '%%'
-               OR u.email       ILIKE '%%' || %(search)s || '%%')
+               OR {contains("t.ticket_code", "%(search)s::varchar")}
+               OR {contains("t.user_name", "%(search)s::varchar")}
+               OR {contains("u.email", "%(search)s::varchar")})
         ORDER BY (t.status = 'used'), t.user_name, t.ticket_id
         LIMIT %(limit)s
     """

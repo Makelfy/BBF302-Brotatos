@@ -31,6 +31,10 @@ The milestone of an early pull request is not always written in it; those are gr
   SQL injection tests, unused code removed (#50)
 - Clearer messages for a wrong phone or website, one date format, redirects only inside the site (#53)
 - Venue search ignores letter case, clearer question before cancelling an event (#54)
+- All tests also pass when a `.env` file exists (#55); `er-diagram.png` shows the final schema (#56)
+- No failed cancellation when a payment arrives at the same moment, no second order after a double
+  click, ticket codes only on paid orders, at most 10 tickets in an order even with plain SQL at
+  the same moment, every venue in the venue list, Turkish pages for errors 405 and 413 (#57)
 
 ## Milestone 3: web application (December 2026)
 
@@ -45,7 +49,7 @@ The milestone of an early pull request is not always written in it; those are gr
 
 - SQL scripts for the 10 tables (#1, #3, #4, #5)
 - Database connection helper and `sql/init.sql` (#2)
-- Sample data generators for all tables (#6, #8, #11, #13, #14)
+- Sample data generators for all tables (#6, #8, #11, #12, #13, #14)
 
 ## Milestone 1: proposal
 

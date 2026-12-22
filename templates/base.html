@@ -15,6 +15,7 @@
     {{ "{:,.2f}".format(amount)|replace(',', '_')|replace('.', ',')|replace('_', '.') }} ₺
   {%- else -%}—{%- endif -%}
 {%- endmacro %}
+{% macro pct(value) %}%{{ value|string|replace('.', ',') }}{% endmacro %}
 {% set auth_target = {} %}
 {% if not current_user %}
   {% if request.endpoint in ('organizers.login_page','users.register_page') and request.args.get('origin') in ['event','organizer'] and request.args.get('item')|int > 0 %}
@@ -37,8 +38,7 @@
 <header class="site-header container">
   <div class="topbar">
     <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static',filename='img/logo.svg') }}" alt="">Brotatos</a>
-    <nav class="main-nav" aria-label="Ana menü" aria-labelledby="nav-label">
-      <span hidden id="nav-label">Keşfet</span>
+    <nav class="main-nav" aria-label="Ana menü">
       {{ nav('events.list_page','Etkinlikler') }}
       {{ nav('organizers.list_page','Organizatörler') }}
       {{ nav('organizers.top_page','Popüler') }}

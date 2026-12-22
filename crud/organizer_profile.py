@@ -277,7 +277,8 @@ def delete_organizer_profile(organizer_id: int, admin_id: int) -> str:
     params = {"organizer_id": organizer_id, "admin_id": admin_id}
     try:
         with get_connection() as conn, conn.cursor() as cur:
-            # Same lock order as approve_organizer (users, then profile).
+            # Same lock order as approve_organizer (users, then profile). NOT EXISTS: a profile
+            # with events is not locked, so this cannot deadlock with a ticket purchase.
             cur.execute("SELECT 1 FROM users WHERE user_id = %(organizer_id)s FOR UPDATE", params)
             cur.execute(
                 """
@@ -285,12 +286,14 @@ def delete_organizer_profile(organizer_id: int, admin_id: int) -> str:
                 WHERE organizer_id = %(organizer_id)s
                   AND EXISTS (SELECT 1 FROM users
                               WHERE user_id = %(admin_id)s AND role = 'admin' AND is_active)
+                  AND NOT EXISTS (SELECT 1 FROM event WHERE organizer_id = %(organizer_id)s)
                 RETURNING organizer_id
                 """,
                 params,
             )
             if cur.fetchone() is None:
-                return "not_found"
+                cur.execute("SELECT 1 FROM event WHERE organizer_id = %(organizer_id)s LIMIT 1", params)
+                return "has_events" if cur.fetchone() else "not_found"
             cur.execute(
                 "UPDATE users SET role = 'user' WHERE user_id = %(organizer_id)s AND role = 'organizer'",
                 params,

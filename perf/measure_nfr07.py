@@ -39,7 +39,7 @@ RESULTS = Path(__file__).resolve().parent / "NFR07_RESULTS.md"
 KEEP_MARKER = "<!-- Kept by measure_nfr07: results of other machines -->"
 
 # Name -> CREATE statement, as in sql/tables/event.sql. ticket_category(event_id)
-# is already covered by the UNIQUE (event_id, name) index, so it gets none.
+# is already covered by the unique index ticket_category_event_name_lower_uq, so it gets none.
 NFR07_INDEXES = {
     "event_category_idx": "CREATE INDEX event_category_idx ON event (category_id)",
     "event_venue_idx": "CREATE INDEX event_venue_idx ON event (venue_id)",

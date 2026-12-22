@@ -186,15 +186,18 @@ def available_page():
     if min_price is not None and max_price is not None and min_price > max_price:
         flash("En düşük fiyat en yüksek fiyattan büyük olduğu için hiçbir etkinlik eşleşmez.", "error")
 
+    locations = list_event_locations()
+    if city and all((loc["city"], loc["district"]) != (city, district) for loc in locations):
+        district = None  # the city was changed and the old district is not in it
+
     cancel_expired_orders()  # so the seats of expired orders are counted as free
     events = list_events_with_tickets_left(city, district, keyword, category_id,
                                            date_from, date_to, max_price, min_price)
-    locations = list_event_locations()
     return render_template(
         "orders/available.html",
         events=events,
         cities=sorted({loc["city"] for loc in locations}),
-        districts=[loc["district"] for loc in locations if city is None or loc["city"] == city],
+        districts=sorted({loc["district"] for loc in locations if city is None or loc["city"] == city}),
         categories=list_categories(),
         city=city or "",
         district=district or "",

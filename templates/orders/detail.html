@@ -2,7 +2,7 @@
 {% block title %}Sipariş #{{ order.order_id }} | Brotatos{% endblock %}
 
 {% block content %}
-  {% if order.status == 'paid' %}<section class="panel confirmation"><h2>Ödemen onaylandı.</h2><p>{{ order.event_title }} için biletlerin hazır.</p></section>{% endif %}
+  {% if order.status == 'paid' and not order.event_ended %}<section class="panel confirmation"><h2>Ödemen onaylandı.</h2><p>{{ order.event_title }} için biletlerin hazır.</p></section>{% endif %}
   <div class="card">
     <div class="actions" style="justify-content: space-between;">
       <div>
@@ -66,8 +66,8 @@
       <thead>
         <tr>
           <th>Bilet kodu</th>
-          <th>Kategori</th>
-          <th>Ödenen tutar</th>
+          <th>Bilet türü</th>
+          <th>Fiyat</th>
           <th>Katılımcı</th>
           <th>Durum</th>
         </tr>
@@ -75,6 +75,7 @@
       <tbody>
         {% for t in order.tickets %}
           <tr>
+            {# The code opens the door, so only a paid order shows it. #}
             {% if order.status == 'pending' %}
               <td class="muted">Ödemeden sonra görünür</td>
             {% elif order.status != 'paid' %}

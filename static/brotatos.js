@@ -173,3 +173,13 @@ if (accountMenu) {
     if (!accountMenu.contains(event.target)) accountMenu.open = false;
   });
 }
+
+// A second click on a submit button must not send the form again (two orders).
+document.addEventListener('submit', e => {
+  if (e.defaultPrevented) return;
+  if (e.target.dataset.sent) e.preventDefault();
+  else e.target.dataset.sent = '1';
+});
+addEventListener('pageshow', () => {  // the back button shows the page as it was left
+  for (const form of document.forms) delete form.dataset.sent;
+});

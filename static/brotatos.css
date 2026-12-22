@@ -795,7 +795,7 @@ textarea.input {
 body {font-family:Inter,Arial,sans-serif;overflow-wrap:anywhere}
 :focus-visible {outline:3px solid #54821f;outline-offset:3px}
 main a:not(.btn,.event-card) {text-decoration:underline;text-underline-offset:3px}
-main a:hover {color:#376b36}
+main a:not(.btn):hover {color:#376b36}
 .main-nav,.admin-nav,.role-area,.actions {flex-wrap:wrap;align-items:center;gap:10px}
 .main-nav {align-content:start}
 .account {position:relative;max-width:220px}
@@ -878,7 +878,7 @@ input[type=search] {background:white url("img/search.svg") 14px center / 16px 16
 .workspace-card :is(form:not(.actions),.actions) > label {margin-top:18px}
 .workspace-card button:not(.btn-danger):hover {background:var(--green);color:white}
 .workspace-card:has(form > label[for=display_name]),.workspace-card:has(form > label[for=title]),
-.workspace-card:has(form > label[for=full_name]),.workspace-card:has(form > label[for=current_password]) {max-width:760px;margin:24px auto}
+.workspace-card:has(form > label[for=full_name]),.workspace-card:has(form > label[for=old_password]) {max-width:760px;margin:24px auto}
 progress {width:100%;height:12px;accent-color:var(--green);margin:18px 0 8px;border:none}
 progress::-webkit-progress-bar {border-radius:8px;background:var(--soft)}
 progress::-webkit-progress-value {border-radius:8px;background:var(--green)}

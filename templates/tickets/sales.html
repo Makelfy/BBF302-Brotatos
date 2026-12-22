@@ -27,7 +27,7 @@
         <div style="text-align: right;">
           <div><strong>{{ ev.sold }}</strong> / {{ ev.quota }} satıldı · <strong>{{ money(ev.revenue) }}</strong></div>
           <div class="muted">
-            Doluluk {{ ev.occupancy_pct if ev.occupancy_pct is not none else 0 }}%
+            Doluluk {{ pct(ev.occupancy_pct if ev.occupancy_pct is not none else 0) }}
             {% if ev.above_avg %}<span class="badge badge-verified">Ortalamanın üstünde</span>{% endif %}
           </div>
         </div>
@@ -55,7 +55,7 @@
               <td>{{ c.reserved }}</td>
               <td>{{ c.remaining }}</td>
               <td>{{ money(c.revenue) }}</td>
-              <td class="muted">{{ c.checkin_pct ~ '%' if c.checkin_pct is not none else '—' }}</td>
+              <td class="muted">{{ pct(c.checkin_pct) if c.checkin_pct is not none else '—' }}</td>
             </tr>
           {% endfor %}
         </tbody>

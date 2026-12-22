@@ -56,7 +56,7 @@ def test_filters_and_paging(client, make_user):
     login(client, admin["user_id"])
 
     page = client.get("/admin/users?role=admin").get_data(as_text=True)
-    # The navbar user switcher lists demo accounts too, so look at table cells only.
+    # Look at table cells only: the page header shows the signed-in account.
     assert "<td>admin@brotatos.test</td>" in page and "<td>user@brotatos.test</td>" not in page
 
     page = client.get(f"/admin/users?status=inactive&q={inactive['email']}").get_data(as_text=True)

@@ -47,7 +47,7 @@ def create_venue(created_by: int, name: str, address: str, district: str,
                  city: str, capacity: int) -> dict | None:
     """Insert a venue added by the logged-in organizer or admin.
     capacity > 0 is enforced by CHECK; the same name in the same city is
-    rejected by UNIQUE (name, city). Returns None (nothing inserted) unless
+    rejected by the unique index venue_name_city_lower_uq. Returns None (nothing inserted) unless
     created_by is an active admin or an active organizer with a verified profile."""
     sql = f"""
         INSERT INTO venue AS v (created_by, name, address, district, city, capacity)
@@ -88,10 +88,16 @@ def get_venue(venue_id: int) -> dict | None:
         return cur.fetchone()
 
 
-def _folded(text: str) -> str:
+def folded(text: str) -> str:
     """SQL that ignores letter case with Turkish rules, as in the index venue_name_city_lower_uq
     ("istanbul", "İSTANBUL" and "Istanbul" are the same)."""
     return f"""lower(translate({text}, 'Iİı', 'iii') COLLATE "tr-TR-x-icu")"""
+
+
+def contains(column: str, param: str) -> str:
+    """SQL: column contains the text of param. A % or _ in the text is an ordinary character."""
+    text = rf"regexp_replace({param}, '([\\%%_])', '\\\1', 'g')"
+    return f"{folded(column)} LIKE '%%' || {folded(text)} || '%%'"
 
 
 def list_venues(city: str | None = None, search: str | None = None,
@@ -105,11 +111,11 @@ def list_venues(city: str | None = None, search: str | None = None,
         FROM venue v
         LEFT JOIN users u ON u.user_id  = v.created_by
         LEFT JOIN event e ON e.venue_id = v.venue_id
-        WHERE (%(city)s::varchar IS NULL OR {_folded("v.city")} = {_folded("%(city)s::varchar")})
+        WHERE (%(city)s::varchar IS NULL OR {folded("v.city")} = {folded("%(city)s::varchar")})
           AND (%(created_by)s::int IS NULL OR v.created_by = %(created_by)s)
           AND (%(search)s::varchar IS NULL
-               OR {_folded("v.name")} LIKE '%%' || {_folded("%(search)s::varchar")} || '%%'
-               OR {_folded("v.district")} LIKE '%%' || {_folded("%(search)s::varchar")} || '%%')
+               OR {contains("v.name", "%(search)s::varchar")}
+               OR {contains("v.district", "%(search)s::varchar")})
         GROUP BY v.venue_id, u.full_name
         ORDER BY v.city, v.name
         LIMIT %(limit)s OFFSET %(offset)s

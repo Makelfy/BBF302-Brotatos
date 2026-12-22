@@ -1,7 +1,8 @@
 -- favorite — Mehmet Furkan Unutan (FR-03 favori kaydet/kaldır, FR-06 öneriler)
 -- users ile event arasındaki M:N "saves" ilişkisinin bağlantı tablosu.
 -- Yalnızca 'published' etkinlik favorilenebilir: tablolar arası kural olduğu için
--- CHECK ile yazılamaz, ekleme sorgusu (INSERT ... SELECT ... WHERE status = 'published') uygular.
+-- CHECK ile yazılamaz, ekleme sorgusu (INSERT ... SELECT ... WHERE status = 'published') uygular;
+-- favorite_event_public trigger'ı (sql/rules.sql) taslak etkinliği ayrıca engeller.
 CREATE TABLE IF NOT EXISTS favorite (
     favorite_id  INT          GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id      INT          NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,

@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% set denied = code == 403 %}
 {% set invalid = code == 400 %}
-{# 409: a database rule refused the change, 500: unexpected error #}
-{% set failed = code in (409, 500) %}
+{# 405: form address opened directly, 409: a database rule refused the change,
+   413: form too large, 500: unexpected error #}
+{% set failed = code in (405, 409, 413, 500) %}
 {% set heading = 'Formun süresi dolmuş' if expired else 'Gönderdiğin bilgi geçersiz' if invalid else title if failed else 'Bu sayfaya erişim yetkin yok' if denied else 'Aradığın sayfa bulunamadı' %}
 {% block title %}{{ code }} · {{ heading }} | Brotatos{% endblock %}
 {% block content %}

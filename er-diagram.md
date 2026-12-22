@@ -387,3 +387,17 @@ at most 10 tickets per person and event, and at least one active admin.
 - `role`, every `status` column and `payment_method` are limited with `CHECK` constraints;
   junction tables have UNIQUE pairs so the same follow / favorite cannot be stored twice.
 - E-mails are stored lower-case (`CHECK (email = lower(email))`) so uniqueness ignores case.
+
+## Changes after Milestone 2
+
+- `organizer_profile` has the status `rejected` and three columns for it: `rejected_at`,
+  `rejected_by` (the relationship "rejects") and `rejection_reason`.
+- Names are unique without regard to letter case, with Turkish rules: `category.name`,
+  venue name and city, ticket category name in an event (unique indexes on expressions).
+- Two published events cannot overlap at one venue (exclusion constraint `event_venue_no_overlap`).
+- Rules between tables are triggers in [sql/rules.sql](sql/rules.sql).
+- `CHECK` constraints for e-mail, phone, password hash, website and ticket code formats; payment
+  and refund dates must match the order status in both directions.
+- An unpaid order is cancelled after 15 minutes.
+- Q-02 is the co-purchase recommendation ("people who bought tickets for this event also
+  bought..."). It replaces the organizer's event management list planned in Milestone 2.

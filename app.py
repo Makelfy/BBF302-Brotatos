@@ -33,6 +33,7 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 # Set to 1 where the site runs over HTTPS (the browser then never sends the cookie over HTTP).
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "") == "1"
+app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024  # 1 MB: the forms send only text
 
 app.register_blueprint(organizers_bp)
 app.register_blueprint(users_bp)
@@ -141,6 +142,34 @@ def not_found_error(_error):
             message="Aradığın sayfa veya içerik bulunamadı.",
         ),
         404,
+    )
+
+
+@app.errorhandler(405)
+def method_not_allowed_error(error):
+    """For example the address of a form, opened again from the address bar."""
+    return (
+        render_template(
+            "error.html",
+            code=405,
+            title="Bu adres doğrudan açılamaz",
+            message="Bu adres yalnızca bir form gönderilince çalışır. Ana sayfadan devam et.",
+        ),
+        405,
+        {"Allow": ", ".join(error.valid_methods or ())},
+    )
+
+
+@app.errorhandler(413)
+def too_large_error(_error):
+    return (
+        render_template(
+            "error.html",
+            code=413,
+            title="Gönderdiğin metin çok uzun",
+            message="Önceki sayfaya dön, metni kısalt ve tekrar dene.",
+        ),
+        413,
     )
 
 

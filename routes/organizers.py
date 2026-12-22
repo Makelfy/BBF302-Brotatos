@@ -214,7 +214,7 @@ def _profile_error() -> str | None:
     error = length_error(*((label, (request.form.get(field) or "").strip(), limit)
                            for label, field, limit in limits))
     email = (request.form.get("contact_email") or "").strip()
-    if error is None and email and not re.search(r".@.+\..", email):  # organizer_profile_email_format
+    if error is None and email and not re.fullmatch(r"[^@\s]+@[^@\s]+[.][^@\s]+", email):  # organizer_profile_email_format
         error = "Geçerli bir iletişim e-postası yaz."
     return error or website_error((request.form.get("website") or "").strip())
 
@@ -341,7 +341,7 @@ def admin_approve_action(organizer_id: int):
             "success",
         )
     else:
-        flash(f"#{organizer_id} numaralı organizatör onaylanamadı (zaten onaylı veya bulunamadı).", "error")
+        flash(f"#{organizer_id} numaralı organizatör onaylanamadı (zaten onaylı, hesabı pasif, kendi başvurun veya bulunamadı).", "error")
     return redirect(url_for("organizers.admin_queue_page"))
 
 
@@ -354,7 +354,7 @@ def admin_reject_action(organizer_id: int):
     elif reject_organizer(organizer_id, admin_id=_require_user()["user_id"], reason=reason):
         flash(f"#{organizer_id} numaralı başvuru reddedildi.", "success")
     else:
-        flash(f"#{organizer_id} numaralı başvuru reddedilemedi (beklemede değil veya bulunamadı).", "error")
+        flash(f"#{organizer_id} numaralı başvuru reddedilemedi (beklemede değil, kendi başvurun veya bulunamadı).", "error")
     return redirect(url_for("organizers.admin_queue_page"))
 
 
