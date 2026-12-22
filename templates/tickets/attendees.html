@@ -1,19 +1,20 @@
 {% extends "base.html" %}
-{% block title %}Attendees · {{ summary.title }} | Brotatos{% endblock %}
+{% block title %}Katılımcılar · {{ summary.title }} · yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
-    <h1 style="margin: 0 0 0.35rem 0;">Attendees · {{ summary.title }}</h1>
-    <span class="badge badge-{{ summary.status }}">{{ summary.status }}</span>
+<p class="breadcrumb">Bilet yönetimi</p>
+  <div class="card workspace-card">
+    <h1 style="margin: 0 0 0.35rem 0;">Katılımcılar · {{ summary.title }}</h1>
+    <span class="badge badge-{{ summary.status }}">{{ status_labels.get(summary.status, summary.status) }}</span>
     <span class="muted" style="margin-left: 0.5rem;">
       {{ summary.venue_name }} · {{ local(summary.start_datetime).strftime('%Y-%m-%d %H:%M') }}
       – {{ local(summary.end_datetime).strftime('%H:%M') }} (UTC+3)
     </span>
 
     <div class="actions" style="margin-top: 1rem;">
-      <span><strong>{{ summary.sold }}</strong> tickets (paid)</span>
-      <span>· <strong>{{ summary.checked_in }}</strong> checked in</span>
-      <span>· <strong>{{ summary.sold - summary.checked_in }}</strong> not arrived yet</span>
+      <span><strong>{{ summary.sold }}</strong> ödenen bilet</span>
+      <span>· <strong>{{ summary.checked_in }}</strong> giriş yaptı</span>
+      <span>· <strong>{{ summary.sold - summary.checked_in }}</strong> bekleniyor</span>
     </div>
     {% if summary.by_category %}
       <p class="muted" style="margin: 0.5rem 0 0 0;">
@@ -22,45 +23,45 @@
     {% endif %}
   </div>
 
-  <div class="card">
-    <h2 style="margin-top: 0;">Door check-in</h2>
+  <div class="card workspace-card">
+    <h2 style="margin-top: 0;">Bilet kontrolü</h2>
     {% if summary.checkin_open %}
-      <p class="muted">Enter (or scan) the 16-character ticket code. A ticket can be used only once.</p>
-      <form method="post" action="{{ url_for('tickets.check_in_action', event_id=summary.event_id) }}" class="actions">
-        <input type="text" name="ticket_code" placeholder="e.g. 3f9a1c0be27d4a65" maxlength="16"
+      <p class="muted">16 karakterli bilet kodunu yaz veya okut. Her bilet bir kez kullanılabilir.</p>
+      <form method="post" action="{{ url_for('tickets.check_in_action', event_id=summary.event_id) }}" class="actions">{{ csrf_field() }}
+        <input type="text" name="ticket_code" aria-label="Bilet kodu" placeholder="örn. 3f9a1c0be27d4a65" maxlength="16"
                autocomplete="off" autofocus required style="max-width: 16rem; font-family: monospace;" />
-        <button type="submit">Check in</button>
+        <button type="submit">Girişi kaydet</button>
       </form>
     {% else %}
       <p class="muted">
-        Check-in is closed. It opens at {{ local(summary.checkin_opens_at).strftime('%Y-%m-%d %H:%M') }}
-        (3 hours before the start) and closes when the event ends; the event must be published.
+        Giriş kapalı. Açılış {{ local(summary.checkin_opens_at).strftime('%Y-%m-%d %H:%M') }}
+        (etkinlikten 3 saat önce). Giriş, etkinlik bitince kapanır. Etkinlik yayında olmalı.
       </p>
     {% endif %}
   </div>
 
-  <div class="card">
-    <h2 style="margin-top: 0;">Attendee list</h2>
+  <div class="card workspace-card">
+    <h2 style="margin-top: 0;">Katılımcı listesi</h2>
     <form method="get" action="{{ url_for('tickets.attendees_page', event_id=summary.event_id) }}" class="actions">
-      <input type="text" name="q" placeholder="Code, attendee name or buyer e-mail" value="{{ search }}" style="max-width: 18rem;" />
-      <select name="status" style="max-width: 12rem;">
-        <option value="" {% if not status %}selected{% endif %}>All</option>
-        <option value="valid" {% if status == 'valid' %}selected{% endif %}>Not arrived</option>
-        <option value="used" {% if status == 'used' %}selected{% endif %}>Checked in</option>
+      <input type="text" name="q" aria-label="Katılımcı ara" placeholder="Kod, ad veya e-posta" value="{{ search }}" style="max-width: 18rem;" />
+      <select name="status" aria-label="Giriş durumu" style="max-width: 12rem;">
+        <option value="" {% if not status %}selected{% endif %}>Tümü</option>
+        <option value="valid" {% if status == 'valid' %}selected{% endif %}>Bekleniyor</option>
+        <option value="used" {% if status == 'used' %}selected{% endif %}>Giriş yaptı</option>
       </select>
-      <button type="submit">Filter</button>
-      <a href="{{ url_for('tickets.attendees_page', event_id=summary.event_id) }}" class="btn btn-secondary">Clear</a>
+      <button type="submit">Filtrele</button>
+      <a href="{{ url_for('tickets.attendees_page', event_id=summary.event_id) }}" class="btn btn-secondary">Temizle</a>
     </form>
 
     {% if attendees %}
       <table style="margin-top: 1rem;">
         <thead>
           <tr>
-            <th>Attendee</th>
-            <th>Ticket code</th>
-            <th>Ticket type</th>
-            <th>Bought by</th>
-            <th>Check-in</th>
+            <th>Katılımcı</th>
+            <th>Bilet kodu</th>
+            <th>Bilet türü</th>
+            <th>Satın alan</th>
+            <th>Giriş</th>
           </tr>
         </thead>
         <tbody>
@@ -71,14 +72,14 @@
               <td>{{ a.ticket_category }}</td>
               <td>
                 {{ a.buyer_name }}
-                <div class="muted">{{ a.buyer_email }} · order #{{ a.order_id }}</div>
+                <div class="muted">{{ a.buyer_email }} · Sipariş #{{ a.order_id }}</div>
               </td>
               <td>
                 {% if a.status == 'used' %}
-                  <span class="badge badge-published">checked in</span>
+                  <span class="badge badge-published">Giriş yaptı</span>
                   <div class="muted">{{ local(a.checked_in_at).strftime('%Y-%m-%d %H:%M') }}</div>
                 {% else %}
-                  <span class="muted">not arrived</span>
+                  <span class="muted">Bekleniyor</span>
                 {% endif %}
               </td>
             </tr>
@@ -86,15 +87,15 @@
         </tbody>
       </table>
       {% if attendees|length == limit %}
-        <p class="muted">Showing the first {{ limit }} attendees; use the search box to find others.</p>
+        <p class="muted">İlk {{ limit }} kişi gösteriliyor. Diğer katılımcılar için arama yap.</p>
       {% endif %}
     {% else %}
-      <p class="muted" style="margin-top: 1rem;">No attendees match the current filter.</p>
+      <p class="muted" style="margin-top: 1rem;">Bu filtreye uygun katılımcı bulunamadı.</p>
     {% endif %}
 
     <p style="margin-top: 1rem;">
-      <a href="{{ url_for('tickets.event_tickets_page', event_id=summary.event_id) }}">&larr; Ticket categories</a>
-      · <a href="{{ url_for('tickets.sales_page') }}">Sales dashboard</a>
+      <a href="{{ url_for('tickets.event_tickets_page', event_id=summary.event_id) }}">← Bilet türleri</a>
+      · <a href="{{ url_for('tickets.sales_page') }}">Satışlar</a>
     </p>
   </div>
 {% endblock %}

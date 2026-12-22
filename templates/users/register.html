@@ -1,33 +1,37 @@
 {% extends "base.html" %}
-{% block title %}Register | Brotatos{% endblock %}
+{% block title %}Üye ol | yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
-    <h1>Create an Account</h1>
-    <p class="muted">
-      Inserts a new <code>users</code> row with lower-case e-mail, salted PBKDF2 password hash, and <code>role = 'user'</code>.
-    </p>
+  <section class="auth-shell">
+    <div class="auth-art" aria-hidden="true">
+      <img src="{{ url_for('static',filename='img/theatre.jpg') }}" alt="">
+      <div><span>yerel.</span><strong>Şehri keşfet.</strong></div>
+    </div>
+    <div class="auth-body">
+    <h1>Hesap oluştur</h1>
+    <p class="muted">Etkinlikleri kaydet, organizatörleri takip et ve biletlerini tek yerde gör.</p>
 
-    <form method="post" action="{{ url_for('users.register_page') }}">
-      <label for="full_name">Full Name *</label>
-      <input id="full_name" name="full_name" type="text" maxlength="100" required value="{{ form.get('full_name', '') }}" />
+    <form data-auth data-kind="{{ auth_target.get('origin','') }}" data-id="{{ auth_target.get('item','') }}" method="post" action="{{ url_for('users.register_page',**auth_target) }}">{{ csrf_field() }}
+      <label for="full_name">Ad soyad</label>
+      <input id="full_name" autocomplete="name" name="full_name" type="text" maxlength="100" pattern=".*\S.*" title="Adını ve soyadını yaz." required value="{{ form.get('full_name', '') }}" />
 
-      <label for="email">E-mail *</label>
-      <input id="email" name="email" type="email" maxlength="255" required placeholder="you@example.com" value="{{ form.get('email', '') }}" />
+      <label for="email">E-posta</label>
+      <input id="email" autocomplete="username" name="email" type="email" maxlength="255" required placeholder="ornek@eposta.com" pattern=".+@.+\..+" title="Geçerli bir e-posta adresi yaz." value="{{ form.get('email', '') }}" />
 
-      <label for="phone">Phone</label>
-      <input id="phone" name="phone" type="tel" maxlength="20" placeholder="+905551234567" value="{{ form.get('phone', '') }}" />
+      <label for="phone">Telefon <small>(isteğe bağlı)</small></label>
+      <input id="phone" autocomplete="tel" name="phone" type="tel" maxlength="20" placeholder="+905551234567" value="{{ form.get('phone', '') }}" />
 
-      <label for="password">Password *</label>
-      <input id="password" name="password" type="password" required />
+      <label for="password">Şifre</label>
+      <input id="password" autocomplete="new-password" name="password" type="password" required />
 
-      <label for="confirm_password">Confirm Password *</label>
-      <input id="confirm_password" name="confirm_password" type="password" required />
+      <label for="confirm_password">Şifreyi doğrula</label>
+      <input id="confirm_password" autocomplete="new-password" name="confirm_password" type="password" required />
 
-      <div style="margin-top: 1rem;" class="actions">
-        <button type="submit">Register</button>
-        <a href="{{ url_for('organizers.login_page') }}" class="muted">Already have an account? Sign in</a>
+      <div class="auth-switch">
+        <button class="btn btn-primary wide" type="submit">Hesap oluştur</button>
+        <a href="{{ url_for('organizers.login_page',**auth_target) }}" class="muted">Hesabın var mı? Giriş yap</a>
       </div>
     </form>
-  </div>
+    </div>
+  </section>
 {% endblock %}

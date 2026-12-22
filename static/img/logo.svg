@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Logo simgesi" clip-path="url(#clip0_0_17)">
+<path id="Vector" d="M46 0H18C8.05887 0 0 8.05887 0 18V46C0 55.9411 8.05887 64 18 64H46C55.9411 64 64 55.9411 64 46V18C64 8.05887 55.9411 0 46 0Z" fill="#15533B"/>
+<path id="Vector_2" d="M46 26C46 36 32 48 32 48C32 48 18 36 18 26C18 22.287 19.475 18.726 22.1005 16.1005C24.726 13.475 28.287 12 32 12C35.713 12 39.274 13.475 41.8995 16.1005C44.525 18.726 46 22.287 46 26Z" stroke-width="3.2" stroke="#E3EEA1"/>
+<path id="Vector_3" d="M37.2001 26.0008C37.2001 28.8727 34.8719 31.2008 32 31.2008C29.1282 31.2008 26.8 28.8727 26.8 26.0008C26.8 23.1289 29.1282 20.8008 32 20.8008C34.8719 20.8008 37.2001 23.1289 37.2001 26.0008Z" stroke-width="3.2" stroke="#E3EEA1"/>
+</g>
+<defs>
+<clipPath id="clip0_0_17">
+<rect width="64" height="64" fill="white"/>
+</clipPath>
+</defs>
+</svg>

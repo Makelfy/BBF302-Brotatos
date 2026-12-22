@@ -1,26 +1,59 @@
 {% extends "base.html" %}
-{% block title %}Admin Categories | Brotatos{% endblock %}
-
+{% block title %}Kategoriler · yerel.{% endblock %}
 {% block content %}
-  <div class="card">
-    <h1>Event Categories</h1>
-    <p class="muted">
-      Q-03: every <code>category</code> with usage statistics from <code>event</code>, <code>ticket_category</code>,
-      <code>ticket</code>, <code>ticket_order</code> and <code>favorite</code> (LEFT JOIN, COUNT DISTINCT, FILTER, scalar subquery).
-      Unused categories appear with zeros. A category used by any event cannot be deleted.
-    </p>
+<p class="breadcrumb">Yönetim / Kategoriler</p>
+<div class="page-heading"><div><h1>Kategoriler</h1><p>Etkinlikleri doğru başlıklar altında bir araya getir.</p></div>
+<a class="btn btn-primary" href="#name">+ Kategori ekle</a></div>
+<div class="stats">
+  <div class="stat"><strong>{{ stats|length }}</strong><span>Kategori</span></div>
+  <div class="stat"><strong>{{ stats|selectattr('event_count')|list|length }}</strong><span>Kullanımda</span></div>
+  <div class="stat"><strong>{{ stats|sum(attribute='event_count') }}</strong><span>Bağlı etkinlik</span></div>
+</div>
+<label>Kategori ara<input data-filter="#categories" type="search" placeholder="Kategori adına göre ara…"></label>
+<div class="panel">
+<table class="table">
+<thead><tr><th>Kategori</th><th>Açıklama</th><th>Etkinlik</th><th>İşlemler</th></tr></thead>
+<tbody id="categories">
+{% for c in stats %}
+<tr data-search="{{ c.name }}">
+  <td><strong>{{ c.name }}</strong><br><span class="badge">{{ 'Boş' if c.can_delete else 'Kullanımda' }}</span></td>
+  <td>{{ c.description or '—' }}</td><td>{{ c.event_count }} etkinlik</td>
+  <td><div class="actions">
+    <a class="btn" href="{{ url_for('categories.edit_page',category_id=c.category_id) }}"><img class="icon" src="{{ url_for('static', filename='img/edit.svg') }}" alt="">Düzenle</a>
+    {% if c.can_delete %}
+    <form method="post" action="{{ url_for('categories.delete_action',category_id=c.category_id) }}">{{ csrf_field() }}<button class="btn btn-danger"><img class="icon" src="{{ url_for('static', filename='img/delete.svg') }}" alt="">Sil</button></form>
+    {% else %}<button disabled class="btn">Silinemez</button>{% endif %}
+  </div></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+<p data-empty {% if stats %}hidden{% endif %}>Kategori bulunamadı.</p>
+<div class="card"><h2>Kategori ekle</h2>
+    <form method="post" action="{{ url_for('categories.create_action') }}">{{ csrf_field() }}
+      <label for="name">Ad *</label>
+      <input id="name" name="name" type="text" maxlength="{{ name_max_length }}" required value="{{ form.get('name', '') }}" />
 
-    {% if stats %}
+      <label for="description">Açıklama</label>
+      <textarea id="description" name="description" maxlength="500" rows="2">{{ form.get('description', '') }}</textarea>
+
+      <div style="margin-top: 1rem;">
+        <button type="submit">Kategori ekle</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+<h2>Kategori performansı</h2>
       <table>
         <thead>
           <tr>
-            <th>Category</th>
-            <th>Events</th>
-            <th>Upcoming</th>
-            <th>Tickets sold</th>
-            <th>Revenue (TL)</th>
-            <th>Favorites</th>
-            <th>Actions</th>
+            <th>Kategori</th>
+            <th>Etkinlikler</th>
+            <th>Yaklaşan</th>
+            <th>Satılan bilet</th>
+            <th>Gelir</th>
+            <th>Favoriler</th>
+
           </tr>
         </thead>
         <tbody>
@@ -33,65 +66,29 @@
               <td>{{ c.event_count }}</td>
               <td>{{ c.upcoming_count }}</td>
               <td>{{ c.tickets_sold }}</td>
-              <td>{{ "{:,.2f}".format(c.revenue) }}</td>
+              <td>{{ money(c.revenue) }}</td>
               <td>{{ c.favorite_count }}</td>
-              <td>
-                <div class="actions">
-                  <a href="{{ url_for('categories.edit_page', category_id=c.category_id) }}" class="btn btn-secondary">Edit</a>
-                  {% if c.can_delete %}
-                    <form method="post" action="{{ url_for('categories.delete_action', category_id=c.category_id) }}" style="margin: 0;">
-                      <button type="submit" class="btn-danger">Delete</button>
-                    </form>
-                  {% else %}
-                    <span class="muted">in use</span>
-                  {% endif %}
-                </div>
-              </td>
-            </tr>
+</tr>
           {% endfor %}
         </tbody>
       </table>
-    {% else %}
-      <p class="muted">No categories yet.</p>
-    {% endif %}
   </div>
-
   <div class="card">
-    <h2>Add a Category</h2>
-    <p class="muted">Inserts a <code>category</code> row. Names are unique ignoring letter case with Turkish rules (<code>category_name_tr_lower_uq</code>).</p>
-    <form method="post" action="{{ url_for('categories.create_action') }}">
-      <label for="name">Name *</label>
-      <input id="name" name="name" type="text" maxlength="{{ name_max_length }}" required value="{{ form.get('name', '') }}" />
-
-      <label for="description">Description</label>
-      <textarea id="description" name="description" rows="2">{{ form.get('description', '') }}</textarea>
-
-      <div style="margin-top: 1rem;">
-        <button type="submit">Add Category</button>
-      </div>
-    </form>
-  </div>
-
-  <div class="card">
-    <h2>Favorite-to-Purchase Conversion</h2>
-    <p class="muted">
-      Q-10: share of favorites that the same user later turned into a paid ticket for that event
-      (CTE grouping paid user–event pairs, LEFT JOIN, GROUP BY, HAVING).
-    </p>
+    <h2>Favoriden satın almaya dönüşüm</h2>
     <form method="get" action="{{ url_for('categories.admin_page') }}" class="actions">
-      <label for="min_favorites" style="margin: 0;">Minimum favorites per category</label>
+      <label for="min_favorites" style="margin: 0;">Kategori başına en az favori</label>
       <input id="min_favorites" name="min_favorites" type="number" min="1" value="{{ min_favorites }}" style="width: 6rem; padding: 0.4rem 0.5rem; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit;" />
-      <button type="submit" class="btn-secondary">Apply</button>
+      <button type="submit" class="btn-secondary">Uygula</button>
     </form>
 
     {% if conversion %}
       <table style="margin-top: 1rem;">
         <thead>
           <tr>
-            <th>Category</th>
-            <th>Favorites</th>
-            <th>Converted</th>
-            <th>Conversion</th>
+            <th>Kategori</th>
+            <th>Favoriler</th>
+            <th>Satın alan</th>
+            <th>Dönüşüm</th>
           </tr>
         </thead>
         <tbody>
@@ -106,7 +103,7 @@
         </tbody>
       </table>
     {% else %}
-      <p class="muted" style="margin-top: 1rem;">No category has at least {{ min_favorites }} favorite(s).</p>
+      <p class="muted" style="margin-top: 1rem;">En az {{ min_favorites }} favorisi olan kategori yok.</p>
     {% endif %}
   </div>
 {% endblock %}

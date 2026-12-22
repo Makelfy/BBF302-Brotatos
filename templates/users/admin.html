@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Kullanıcılar · yerel.{% endblock %}
+
+{# Hidden fields that carry the current filters through every action form. #}
+{% macro keep_filters() %}
+  <input type="hidden" name="q" value="{{ filters.q }}" />
+  <input type="hidden" name="role_filter" value="{{ filters.role }}" />
+  <input type="hidden" name="status" value="{{ filters.status }}" />
+  <input type="hidden" name="page" value="{{ page }}" />
+{% endmacro %}
+
+
+{% block content %}
+{% macro action(u, op, label) %}
+<details class="account-action">
+  <summary class="btn {{ 'btn-danger' if op == 'delete' }}" aria-label="{{ u.full_name }} · {{ label }}">{{ label }}</summary>
+  <form method="post" action="{{ url_for('admin_users.' ~ op ~ '_action', user_id=u.user_id) }}">{{ csrf_field() }}
+    {{ keep_filters() }}
+    <h2>{{ 'Kullanıcıyı düzenle' if op == 'role' else label }}</h2>
+    <p><strong>{{ u.full_name }}</strong><br>{{ u.email }}</p>
+    {% if op == 'role' %}
+      <label>Rol
+        <select name="role" required>
+          {% for r in roles %}
+          <option value="{{ r }}" {% if u.role == r %}selected{% endif %} {% if r == 'organizer' and u.organizer_status != 'verified' %}disabled{% endif %}>{{ status_labels[r] }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if u.organizer_status != 'verified' %}
+      <p><strong>Profil doğrulaması gerekli</strong><br>Organizatör rolü için önce profili onayla. <a href="{{ url_for('organizers.admin_queue_page') }}">Başvuruları incele</a></p>
+      {% endif %}
+      {% if u.organizer_status == 'verified' %}
+      <p>Rolü Katılımcı yaparsan organizatör profili askıya alınır ve etkinliklerinin bilet satışı durur.</p>
+      {% endif %}
+    {% elif op == 'deactivate' %}
+      <p>Hesaba erişim kapanacak. Siparişler ve etkinlikler korunacak. Hesabı daha sonra etkinleştirebilirsin.</p>
+    {% elif op == 'activate' %}
+      <p>Kullanıcı mevcut rolüyle tekrar giriş yapabilecek.</p>
+    {% else %}
+      <p>Silme işlemi geri alınamaz. Hesaba bağlı etkinlik veya sipariş varsa sistem hesabı pasife alır.</p>
+    {% endif %}
+    <div class="actions">
+      <button type="button" class="btn" data-dismiss hidden>Vazgeç</button>
+      <button type="submit" class="btn {{ 'btn-danger' if op == 'delete' else 'btn-primary' }}">{{ 'Kaydet' if op == 'role' else label }}</button>
+    </div>
+  </form>
+</details>
+{% endmacro %}
+<p class="breadcrumb">Yönetim / Kullanıcılar</p>
+<div class="page-heading"><div><h1>Kullanıcılar</h1><p>Hesapları, rolleri ve erişim durumlarını güvenle yönet.</p></div></div>
+<div class="stats">
+  <div class="stat"><strong>{{ summary.total }}</strong><span>Kullanıcı</span></div>
+  <div class="stat"><strong>{{ summary.active }}</strong><span>Aktif hesap</span></div>
+  <div class="stat"><strong>{{ summary.orders }}</strong><span>Sipariş</span></div>
+</div>
+<form id="account-search" method="get" action="{{ url_for('admin_users.list_page') }}">
+  <div class="filters">
+    <label>Kullanıcı ara<input name="q" type="search" maxlength="100" value="{{ filters.q }}" placeholder="Ad veya e-posta ara…"></label>
+    <label>Rol<select name="role"><option value="">Tüm roller</option>
+      {% for r in roles %}<option value="{{ r }}" {% if filters.role == r %}selected{% endif %}>{{ status_labels[r] }}</option>{% endfor %}
+    </select></label>
+    <label>Durum<select name="status"><option value="">Tüm durumlar</option>
+      {% for k,v in [('active','Aktif'),('inactive','Pasif')] %}<option value="{{ k }}" {% if filters.status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+  </div>
+  <div class="actions"><button class="btn btn-dark">Filtrele</button><a class="btn" href="{{ url_for('admin_users.list_page') }}">Temizle</a>
+    <span class="muted" id="account-count">{{ total }} sonuç · Sayfa {{ page }} / {{ page_count }}</span>
+  </div>
+</form>
+<div class="panel">
+{% if users %}
+<table class="table accounts">
+  <thead><tr><th>Ad soyad</th><th>E-posta</th><th>Rol</th><th>Durum</th><th>Sipariş</th><th>İşlemler</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr data-role="{{ u.role }}" data-status="{{ 'active' if u.is_active else 'inactive' }}">
+      <td><strong>{{ u.full_name }}</strong>{% if u.user_id == me_id %} <small title="Your account (you)">(sen)</small>{% endif %}
+        {% if u.organizer_status %}<br><small>Profil · {{ status_labels.get(u.organizer_status,u.organizer_status) }}</small>{% endif %}
+      </td>
+      <td>{{ u.email }}</td>
+      <td>{{ status_labels[u.role] }}</td>
+      <td><span class="badge">{{ 'Aktif' if u.is_active else 'Pasif' }}</span></td>
+      <td>{{ u.order_count }}</td>
+      <td>
+        {% if u.user_id == me_id %}<span class="muted">Kendi hesabın</span>
+        {% else %}
+        <div class="actions">
+          {{ action(u,'role','Rolü değiştir') }}
+          {{ action(u,'deactivate','Pasife al') if u.is_active else action(u,'activate','Etkinleştir') }}
+          {% if u.role != 'admin' and not u.order_count %}{{ action(u,'delete','Sil') }}{% endif %}
+        </div>
+        {% if u.order_count %}<small class="muted">Siparişi olan hesap silinemez.</small>{% endif %}
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+      {% if page_count > 1 %}
+        <div class="actions" style="margin-top: 1rem;">
+          {% set base_args = {'q': filters.q, 'role': filters.role, 'status': filters.status} %}
+          {% if page > 1 %}
+            <a class="btn btn-secondary" href="{{ url_for('admin_users.list_page', page=page - 1, **base_args) }}">Önceki</a>
+          {% endif %}
+          {% if page < page_count %}
+            <a class="btn btn-secondary" href="{{ url_for('admin_users.list_page', page=page + 1, **base_args) }}">Sonraki</a>
+          {% endif %}
+        </div>
+      {% endif %}
+
+{% else %}
+  <p title="No users match these filters.">Bu filtrelerle eşleşen kullanıcı bulunamadı.</p>
+{% endif %}
+</div>
+<p class="muted">Kendi hesabını buradan değiştiremezsin. Yönetici hesapları silinemez. Siparişi veya etkinliği olan hesapları pasife alabilirsin.</p>
+<dialog id="account-dialog" aria-labelledby="account-title"></dialog>
+{% endblock %}

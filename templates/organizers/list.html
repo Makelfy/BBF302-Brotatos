@@ -1,60 +1,37 @@
 {% extends "base.html" %}
-{% block title %}Organizers | Brotatos{% endblock %}
+{% block title %}Organizatörler · yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
-    <div class="actions" style="justify-content: space-between;">
-      <div>
-        <h1 style="margin: 0 0 0.25rem 0;">Verified Organizers</h1>
-        <p class="muted" style="margin: 0;">Showing verified <code>organizer_profile</code> rows with follower counts (<code>COUNT</code> + <code>GROUP BY</code>).</p>
-      </div>
-      <a href="{{ url_for('organizers.top_page') }}" class="btn btn-secondary">Top Organizers (Q-09)</a>
-    </div>
-
-    {% if organizers %}
-      <table>
-        <thead>
-          <tr>
-            <th>Organizer</th>
-            <th>Bio</th>
-            <th>Followers</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for org in organizers %}
-            <tr>
-              <td>
-                <a href="{{ url_for('organizers.detail_page', organizer_id=org.organizer_id) }}">
-                  <strong>{{ org.display_name }}</strong>
-                </a>
-                {% if org.contact_email %}<div class="muted">{{ org.contact_email }}</div>{% endif %}
-              </td>
-              <td>{{ org.bio or "—" }}</td>
-              <td><strong>{{ follower_counts.get(org.organizer_id, 0) }}</strong></td>
-              <td>
-                {% if current_user %}
+<p class="breadcrumb">Organizatörler</p>
+<div class="page-heading"><div><h1>Organizatörler</h1><p>Onaylı organizatörleri keşfet ve takip et.</p></div>
+<a class="btn btn-primary" href="{{ url_for('organizers.top_page') }}">En çok takip edilenler ↗</a></div>
+<label>Organizatör ara<input type="search" data-filter="#profiles" placeholder="Ad veya açıklama"></label>
+<section class="event-grid" id="profiles">
+{% for org in organizers %}
+  <article class="panel panel-pad profile">
+    <span class="avatar">{{ org.display_name[:1]|upper }}</span>
+    <h2><a href="{{ url_for('organizers.detail_page',organizer_id=org.organizer_id) }}">{{ org.display_name }}</a></h2>
+    <strong>{{ follower_counts.get(org.organizer_id,0) }} takipçi</strong>
+    <p>{{ org.bio or '' }}</p>
+    {% if org.contact_email %}<p class="muted">{{ org.contact_email }}</p>{% endif %}
+    <div>{% if current_user %}
                   {% if current_user.user_id == org.organizer_id %}
-                    <span class="muted">Your profile</span>
+                    <span class="muted">Senin profilin</span>
                   {% elif org.organizer_id in followed_ids %}
-                    <form method="post" action="{{ url_for('organizers.unfollow_action', organizer_id=org.organizer_id) }}">
-                      <button type="submit" class="btn-secondary">Unfollow</button>
+                    <form method="post" action="{{ url_for('organizers.unfollow_action', organizer_id=org.organizer_id) }}">{{ csrf_field() }}
+                      <button type="submit" class="btn-secondary">Takibi bırak</button>
                     </form>
                   {% else %}
-                    <form method="post" action="{{ url_for('organizers.follow_action', organizer_id=org.organizer_id) }}">
-                      <button type="submit">Follow</button>
+                    <form method="post" action="{{ url_for('organizers.follow_action', organizer_id=org.organizer_id) }}">{{ csrf_field() }}
+                      <button type="submit">Takip et</button>
                     </form>
                   {% endif %}
                 {% else %}
-                  <a href="{{ url_for('organizers.login_page') }}" class="muted">Sign in to follow</a>
+                  <a href="{{ url_for('organizers.login_page',origin='organizer',item=org.organizer_id) }}" class="muted">Takip etmek için giriş yap</a>
                 {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p class="muted">No verified organizers found yet.</p>
-    {% endif %}
-  </div>
+</div>
+  </article>
+{% endfor %}
+</section>
+<p data-empty {% if organizers %}hidden{% endif %}>Organizatör bulunamadı.</p>
 {% endblock %}

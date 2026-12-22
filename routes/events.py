@@ -16,6 +16,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from psycopg.rows import dict_row
 
 from crud.event import (
+    EventUpdateError,
     cancel_event,
     complete_ended_events,
     create_event,
@@ -32,10 +33,13 @@ from crud.ticket_category import list_ticket_categories
 from crud.venue import list_venues
 from db import get_connection
 from routes._auth import current_user, login_required, roles_required
+from routes.venues import is_verified_actor
 
 events_bp = Blueprint("events", __name__)
 
 ISTANBUL = timezone(timedelta(hours=3))
+NOT_VERIFIED_MESSAGE = ("Your organizer profile is not verified (pending or suspended), "
+                        "so you cannot edit, publish or delete events.")
 VALID_STATUSES = ("draft", "published", "cancelled", "completed")
 _COMPLETION_SYNC_INTERVAL = 60.0
 _last_completion_sync: float = 0.0
@@ -97,7 +101,7 @@ def _can_manage_event(user: dict | None, event: dict) -> bool:
 @events_bp.get("/events")
 def list_page():
     _sync_completed_events()
-    events = list_events(organizer_id=None, status="published", upcoming_only=True)
+    events = list_events(organizer_id=None, status="published", upcoming_only=True, verified_only=True)
     return render_template("events/list.html", events=events)
 
 
@@ -136,6 +140,7 @@ def detail_page(event_id: int):
         "events/detail.html",
         event=event,
         can_manage=can_manage,
+        can_change=can_manage and is_verified_actor(user),
         ticket_categories=list_ticket_categories(event_id),
         related_events=related_events,
     )
@@ -160,6 +165,7 @@ def manage_page():
         status_filter=status_filter,
         valid_statuses=VALID_STATUSES,
         is_admin=(user["role"] == "admin"),
+        can_change=is_verified_actor(user),
     )
 
 
@@ -264,6 +270,9 @@ def edit_page(event_id: int):
         abort(404)
     if not _can_manage_event(user, event):
         abort(403)
+    if not is_verified_actor(user):
+        flash(NOT_VERIFIED_MESSAGE, "error")
+        return redirect(url_for("events.detail_page", event_id=event_id))
     if event["status"] not in ("draft", "published"):
         flash("Only draft or published events can be edited.", "error")
         return redirect(url_for("events.detail_page", event_id=event_id))
@@ -320,7 +329,9 @@ def edit_page(event_id: int):
             if updated:
                 flash("Event updated.", "success")
                 return redirect(url_for("events.detail_page", event_id=event_id))
-            flash("Event could not be updated (must be draft or published).", "error")
+            flash("Event could not be updated (must be draft or published, and its organizer verified).", "error")
+        except EventUpdateError as exc:
+            flash(str(exc), "error")
         except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation) as exc:
             flash(f"Invalid event data: {exc.diag.constraint_name or exc}", "error")
 
@@ -362,7 +373,7 @@ def publish_action(event_id: int):
     if publish_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
         flash(f"Event #{event_id} published.", "success")
     else:
-        flash("Event could not be published (must be an upcoming draft you own).", "error")
+        flash("Event could not be published (must be an upcoming draft you own, and its organizer verified).", "error")
     return redirect(request.referrer or url_for("events.manage_page"))
 
 
@@ -384,5 +395,5 @@ def delete_action(event_id: int):
     if delete_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
         flash(f"Event #{event_id} deleted.", "success")
         return redirect(url_for("events.manage_page"))
-    flash("Event cannot be deleted (not found, not owned, or tickets have already been sold).", "error")
+    flash("Event cannot be deleted (not found, not owned, organizer not verified, or tickets have already been sold).", "error")
     return redirect(request.referrer or url_for("events.manage_page"))

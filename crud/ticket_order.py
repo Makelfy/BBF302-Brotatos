@@ -37,13 +37,15 @@ REFUNDABLE = """
                   AND (e.status = 'cancelled' OR e.start_datetime > now()))
 """
 
-# pending, and the event is still published and upcoming.
+# pending, the event is still published and upcoming, and its organizer is verified.
 PAYABLE = """
     o.status = 'pending'
     AND EXISTS (SELECT 1 FROM ticket t
                 JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
                 JOIN event e ON e.event_id = tc.event_id
+                JOIN organizer_profile op ON op.organizer_id = e.organizer_id
                 WHERE t.order_id = o.order_id
+                  AND op.status = 'verified'
                   AND e.status = 'published' AND e.start_datetime > now())
 """
 
@@ -80,16 +82,21 @@ def buy_tickets(user_id: int, event_id: int, quantities: dict[int, int]) -> int:
 
     # an exception inside the block rolls everything back.
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        # lock the event so two buyers cannot take the same last seat.
+        # lock the event so two buyers cannot take the same last seat. the organizer's
+        # profile is share-locked, so a suspension waits for this purchase or stops it.
         cur.execute("""
-            SELECT event_id, status, start_datetime > now() AS upcoming
-            FROM event
-            WHERE event_id = %(event_id)s
-            FOR UPDATE
+            SELECT e.event_id, e.status, e.start_datetime > now() AS upcoming,
+                   op.status AS organizer_status
+            FROM event e
+            JOIN organizer_profile op ON op.organizer_id = e.organizer_id
+            WHERE e.event_id = %(event_id)s
+            FOR UPDATE OF e FOR SHARE OF op
         """, {"event_id": event_id})
         event = cur.fetchone()
         if event is None or event["status"] != "published" or not event["upcoming"]:
             raise PurchaseError("Tickets for this event are not on sale.")
+        if event["organizer_status"] != "verified":
+            raise PurchaseError("Ticket sales for this event are paused (its organizer is not verified).")
 
         # chosen categories of this event only (one order = one event).
         cur.execute(f"""
@@ -300,6 +307,7 @@ def list_events_with_tickets_left(city: str | None = None, district: str | None 
         FROM event e
         JOIN category cat       ON cat.category_id = e.category_id
         JOIN venue v            ON v.venue_id = e.venue_id
+        JOIN organizer_profile op ON op.organizer_id = e.organizer_id
         JOIN ticket_category tc ON tc.event_id = e.event_id
         -- nested query: tickets sold per category (pending and paid orders)
         LEFT JOIN (
@@ -311,6 +319,7 @@ def list_events_with_tickets_left(city: str | None = None, district: str | None 
             GROUP BY t.ticket_category_id
         ) s ON s.ticket_category_id = tc.ticket_category_id
         WHERE e.status = 'published'
+          AND op.status = 'verified'
           AND e.start_datetime > now()
           AND (%(city)s::varchar IS NULL OR v.city = %(city)s)
           AND (%(district)s::varchar IS NULL OR v.district = %(district)s)
@@ -347,7 +356,8 @@ def list_event_locations() -> list[dict]:
         SELECT DISTINCT v.city, v.district
         FROM event e
         JOIN venue v ON v.venue_id = e.venue_id
-        WHERE e.status = 'published' AND e.start_datetime > now()
+        JOIN organizer_profile op ON op.organizer_id = e.organizer_id
+        WHERE e.status = 'published' AND op.status = 'verified' AND e.start_datetime > now()
         ORDER BY v.city, v.district
     """
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:

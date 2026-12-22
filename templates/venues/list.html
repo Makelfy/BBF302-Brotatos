@@ -1,38 +1,39 @@
 {% extends "base.html" %}
-{% block title %}Venues | Brotatos{% endblock %}
+{% block title %}Mekânlar | yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
-    <div class="actions" style="justify-content: space-between;">
-      <div>
-        <h1 style="margin: 0 0 0.25rem 0;">Venues</h1>
-        <p class="muted" style="margin: 0;">
-          Places where events take place (FR-11). A venue used by an event cannot be deleted.
-        </p>
-      </div>
-      <a href="{{ url_for('venues.create_page') }}" class="btn">+ New Venue</a>
-    </div>
-
+<p class="breadcrumb">Yönetim / Mekânlar</p>
+<div class="page-heading"><div><h1>Mekânlar</h1><p>Etkinlik alanlarını ve kapasitelerini yönet.</p></div>
+{% if can_add %}
+<a class="btn btn-primary" href="{{ url_for('venues.create_page') }}">+ Mekân ekle</a>
+{% else %}
+<span class="muted">Organizatör profilin onaylı olmadığı için mekân ekleyemezsin.</span>
+{% endif %}</div>
+<div class="stats">
+  <div class="stat"><strong>{{ venues|length }}</strong><span>Mekân</span></div>
+  <div class="stat"><strong>{{ venues|sum(attribute='capacity') }}</strong><span>Toplam kapasite</span></div>
+  <div class="stat"><strong>{{ venues|sum(attribute='event_count') }}</strong><span>Bağlı etkinlik</span></div>
+</div><div>
     <form method="get" action="{{ url_for('venues.list_page') }}" class="actions" style="margin-top: 1rem;">
-      <input type="text" name="q" placeholder="Search name or district" value="{{ search }}" style="max-width: 16rem;" />
-      <input type="text" name="city" placeholder="City" value="{{ city }}" style="max-width: 10rem;" />
+      <input type="text" name="q" aria-label="Mekân veya ilçe ara" placeholder="Mekân veya ilçe ara" value="{{ search }}" style="max-width: 16rem;" />
+      <input type="text" name="city" aria-label="Şehir" placeholder="Şehir" value="{{ city }}" style="max-width: 10rem;" />
       <label style="margin: 0; font-weight: 400;">
-        <input type="checkbox" name="mine" value="1" {% if only_mine %}checked{% endif %} /> Only venues I added
+        <input type="checkbox" name="mine" value="1" {% if only_mine %}checked{% endif %} /> Yalnızca eklediklerim
       </label>
-      <button type="submit">Filter</button>
-      <a href="{{ url_for('venues.list_page') }}" class="btn btn-secondary">Clear</a>
+      <button type="submit">Filtrele</button>
+      <a href="{{ url_for('venues.list_page') }}" class="btn btn-secondary">Temizle</a>
     </form>
 
     {% if venues %}
-      <table style="margin-top: 1rem;">
+      <table class="table" style="margin-top: 1rem;">
         <thead>
           <tr>
-            <th>Venue</th>
-            <th>Location</th>
-            <th>Capacity</th>
-            <th>Events</th>
-            <th>Added by</th>
-            <th>Actions</th>
+            <th>Mekân</th>
+            <th>Konum</th>
+            <th>Kapasite</th>
+            <th>Etkinlikler</th>
+            <th>Ekleyen</th>
+            <th>İşlemler</th>
           </tr>
         </thead>
         <tbody>
@@ -49,13 +50,13 @@
               <td>
                 {% if can_manage[v.venue_id] %}
                   <div class="actions">
-                    <a href="{{ url_for('venues.edit_page', venue_id=v.venue_id) }}" class="btn btn-secondary">Edit</a>
+                    <a href="{{ url_for('venues.edit_page', venue_id=v.venue_id) }}" class="btn btn-secondary"><img class="icon" src="{{ url_for('static', filename='img/edit.svg') }}" alt="">Düzenle</a>
                     {% if v.event_count == 0 %}
-                      <form method="post" action="{{ url_for('venues.delete_action', venue_id=v.venue_id) }}" style="margin: 0;">
-                        <button type="submit" class="btn-danger">Delete</button>
+                      <form method="post" action="{{ url_for('venues.delete_action', venue_id=v.venue_id) }}" style="margin: 0;">{{ csrf_field() }}
+                        <button type="submit" class="btn-danger"><img class="icon" src="{{ url_for('static', filename='img/delete.svg') }}" alt="">Sil</button>
                       </form>
                     {% else %}
-                      <span class="muted">in use</span>
+                      <span class="muted">Kullanımda</span>
                     {% endif %}
                   </div>
                 {% endif %}
@@ -65,7 +66,7 @@
         </tbody>
       </table>
     {% else %}
-      <p class="muted" style="margin-top: 1rem;">No venues match the current filter.</p>
+      <p class="muted" style="margin-top: 1rem;">Bu filtrelere uygun mekân bulunamadı.</p>
     {% endif %}
   </div>
 {% endblock %}

@@ -236,19 +236,25 @@ def delete_or_deactivate_user(user_id: int) -> str | None:
 
     Returns 'deleted', 'deactivated', or None if the user does not exist."""
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute("""
-            DELETE FROM users u
-            WHERE u.user_id = %(user_id)s
-              AND NOT EXISTS (SELECT 1 FROM ticket_order o WHERE o.user_id = u.user_id)
-              AND NOT EXISTS (SELECT 1 FROM event e WHERE e.organizer_id = u.user_id)
-            RETURNING u.user_id
-        """, {"user_id": user_id})
-        if cur.fetchone():
-            return "deleted"
+        return delete_or_deactivate_in(cur, user_id)
 
-        cur.execute("""
-            UPDATE users SET is_active = FALSE
-            WHERE user_id = %(user_id)s
-            RETURNING user_id
-        """, {"user_id": user_id})
-        return "deactivated" if cur.fetchone() else None
+
+def delete_or_deactivate_in(cur, user_id: int) -> str | None:
+    """Same rule as delete_or_deactivate_user, run on the caller's cursor so it
+    can share a transaction (crud/admin_users.delete_user locks rows first)."""
+    cur.execute("""
+        DELETE FROM users u
+        WHERE u.user_id = %(user_id)s
+          AND NOT EXISTS (SELECT 1 FROM ticket_order o WHERE o.user_id = u.user_id)
+          AND NOT EXISTS (SELECT 1 FROM event e WHERE e.organizer_id = u.user_id)
+        RETURNING u.user_id
+    """, {"user_id": user_id})
+    if cur.fetchone():
+        return "deleted"
+
+    cur.execute("""
+        UPDATE users SET is_active = FALSE
+        WHERE user_id = %(user_id)s
+        RETURNING user_id
+    """, {"user_id": user_id})
+    return "deactivated" if cur.fetchone() else None

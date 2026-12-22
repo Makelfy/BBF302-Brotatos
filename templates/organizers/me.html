@@ -1,70 +1,79 @@
 {% extends "base.html" %}
-{% block title %}My Organizer Profile | Brotatos{% endblock %}
+{% block title %}Organizatör profilim · yerel.{% endblock %}
 
 {% block content %}
+<p class="breadcrumb">Organizatörler</p>
   {% if not profile %}
-    <div class="card">
-      <h1>Apply to Become an Organizer</h1>
-      <p class="muted">Submits a new <code>organizer_profile</code> row with <code>status = 'pending'</code> for <strong>{{ current_user.full_name }}</strong>.</p>
+    <div class="card workspace-card">
+      <h1>Organizatör başvurusu</h1>
+      <p class="muted">Etkinliklerini yayınlamak için profil bilgilerini gönder.</p>
 
-      <form method="post" action="{{ url_for('organizers.apply_action') }}">
-        <label for="display_name">Display Name *</label>
+      <form method="post" action="{{ url_for('organizers.apply_action') }}">{{ csrf_field() }}
+        <label for="display_name">Görünen ad *</label>
         <input id="display_name" name="display_name" type="text" maxlength="100" required />
 
-        <label for="bio">Bio</label>
+        <label for="bio">Hakkında</label>
         <textarea id="bio" name="bio" rows="3"></textarea>
 
-        <label for="contact_email">Contact Email</label>
+        <label for="contact_email">İletişim e-postası</label>
         <input id="contact_email" name="contact_email" type="email" maxlength="255" placeholder="info@example.com" />
 
-        <label for="website">Website</label>
+        <label for="website">Web sitesi</label>
         <input id="website" name="website" type="url" maxlength="255" placeholder="https://example.com" />
 
         <div style="margin-top: 1rem;">
-          <button type="submit">Submit Application</button>
+          <button type="submit">Başvuru gönder</button>
         </div>
       </form>
     </div>
   {% else %}
-    <div class="card">
-      <h1>My Organizer Profile</h1>
+    <div class="card workspace-card">
+      <h1>Organizatör profilim</h1>
       <p>
-        <strong>Status:</strong>
-        <span class="badge badge-{{ profile.status }}">{{ profile.status }}</span>
+        <strong>Durum</strong>
+        <span class="badge badge-{{ profile.status }}">{{ status_labels.get(profile.status, profile.status) }}</span>
         <span class="muted" style="margin-left: 0.5rem;">
-          <strong>{{ follower_count }}</strong> follower{{ "" if follower_count == 1 else "s" }}
+          <strong>{{ follower_count }}</strong> takipçi
         </span>
         {% if profile.verified_at %}
           <span class="muted">
-            · verified {{ profile.verified_at.strftime('%Y-%m-%d %H:%M UTC') }}
-            {% if profile.verified_by_name %}by {{ profile.verified_by_name }}{% endif %}
+            · onay tarihi {{ profile.verified_at.strftime('%Y-%m-%d %H:%M UTC') }}
+            {% if profile.verified_by_name %}· Onaylayan {{ profile.verified_by_name }}{% endif %}
           </span>
         {% endif %}
       </p>
 
-      <form method="post" action="{{ url_for('organizers.edit_own_action') }}">
-        <label for="display_name">Display Name *</label>
+      {% if profile.status == 'rejected' %}
+        <p>Başvurun {{ profile.rejected_at.strftime('%d.%m.%Y') }} tarihinde reddedildi.
+          {% if profile.rejection_reason %}<strong>Neden:</strong> {{ profile.rejection_reason }}{% endif %}</p>
+      {% elif profile.status == 'suspended' %}
+        <p>Profilin askıda. Etkinliklerini düzenleyemez veya yayınlayamazsın ve bilet satışların durduruldu.
+          Etkinlik iptali ve kapıda bilet kontrolü açık.</p>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('organizers.edit_own_action') }}">{{ csrf_field() }}
+        <label for="display_name">Görünen ad *</label>
         <input id="display_name" name="display_name" type="text" maxlength="100" value="{{ profile.display_name }}" required />
 
-        <label for="bio">Bio</label>
+        <label for="bio">Hakkında</label>
         <textarea id="bio" name="bio" rows="3">{{ profile.bio or '' }}</textarea>
 
-        <label for="contact_email">Contact Email</label>
+        <label for="contact_email">İletişim e-postası</label>
         <input id="contact_email" name="contact_email" type="email" maxlength="255" value="{{ profile.contact_email or '' }}" />
 
-        <label for="website">Website</label>
+        <label for="website">Web sitesi</label>
         <input id="website" name="website" type="url" maxlength="255" value="{{ profile.website or '' }}" />
 
         <div style="margin-top: 1rem;">
-          <button type="submit">Save Changes</button>
+          <button type="submit">Değişiklikleri kaydet</button>
         </div>
       </form>
 
       {% if profile.status == 'pending' %}
         <hr style="margin: 1.5rem 0; border: 0; border-top: 1px solid #e2e8f0;" />
-        <form method="post" action="{{ url_for('organizers.withdraw_action') }}">
-          <p class="muted">Your application is still pending. You can withdraw (delete) it before admin review.</p>
-          <button type="submit" class="btn-danger">Withdraw Pending Application</button>
+        <form method="post" action="{{ url_for('organizers.withdraw_action') }}">{{ csrf_field() }}
+          <p class="muted">Başvurun inceleniyor. Onaylanmadan önce geri çekebilirsin.</p>
+          <button type="submit" class="btn-danger">Başvuruyu geri çek</button>
         </form>
       {% endif %}
     </div>

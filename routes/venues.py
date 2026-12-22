@@ -5,7 +5,9 @@ All database interactions delegate to raw-SQL functions in crud/venue.py.
 
 Access:
   - organizers see all venues (to pick one for an event) and can add venues,
-    but can only edit / delete the venues they added;
+    but can only edit / delete the venues they added; adding, editing and
+    deleting also need a verified organizer profile (a suspended organizer
+    can still see the list);
   - admins can edit / delete any venue (user_id = None in crud/venue.py).
 """
 from __future__ import annotations
@@ -21,11 +23,24 @@ from crud.venue import (
     list_venues,
     update_venue,
 )
+from crud.organizer_profile import get_organizer_profile
 from routes._auth import current_user, roles_required
 
 venues_bp = Blueprint("venues", __name__)
 
 FORM_FIELDS = ("name", "address", "district", "city", "capacity")
+NOT_VERIFIED_MESSAGE = ("Your organizer profile is not verified (pending or suspended), "
+                        "so you cannot add, edit or delete venues.")
+
+
+def is_verified_actor(user: dict) -> bool:
+    """Admins always; organizers only with a verified organizer profile. A suspended
+    organizer keeps the role 'organizer', so the role alone is not enough (FR-07).
+    Also used by routes/tickets.py."""
+    if user["role"] == "admin":
+        return True
+    profile = get_organizer_profile(user["user_id"])
+    return profile is not None and profile["status"] == "verified"
 
 
 def _owner_filter_id(user: dict) -> int | None:
@@ -62,6 +77,7 @@ def _read_form() -> tuple[dict, str | None]:
 @roles_required("organizer", "admin")
 def list_page():
     user = current_user()
+    verified = is_verified_actor(user)
     search = (request.args.get("q") or "").strip() or None
     city = (request.args.get("city") or "").strip() or None
     only_mine = request.args.get("mine") == "1"
@@ -78,7 +94,8 @@ def list_page():
         search=search or "",
         city=city or "",
         only_mine=only_mine,
-        can_manage={v["venue_id"]: _can_manage_venue(user, v) for v in venues},
+        can_add=verified,
+        can_manage={v["venue_id"]: verified and _can_manage_venue(user, v) for v in venues},
     )
 
 
@@ -89,6 +106,9 @@ def list_page():
 @roles_required("organizer", "admin")
 def create_page():
     user = current_user()
+    if not is_verified_actor(user):
+        flash(NOT_VERIFIED_MESSAGE, "error")
+        return redirect(url_for("venues.list_page"))
     if request.method == "GET":
         return render_template("venues/form.html", mode="create", form={"city": "İstanbul"})
 
@@ -106,6 +126,10 @@ def create_page():
         flash(f"Invalid venue data: {exc.diag.constraint_name or exc}", "error")
         return render_template("venues/form.html", mode="create", form=request.form)
 
+    if venue is None:  # account changed in the meantime (crud/venue.create_venue checks again)
+        flash(NOT_VERIFIED_MESSAGE, "error")
+        return redirect(url_for("venues.list_page"))
+
     flash(f"Venue '{venue['name']}' added.", "success")
     return redirect(url_for("venues.list_page", mine="1"))
 
@@ -122,6 +146,9 @@ def edit_page(venue_id: int):
         abort(404)
     if not _can_manage_venue(user, venue):
         abort(403)
+    if not is_verified_actor(user):
+        flash(NOT_VERIFIED_MESSAGE, "error")
+        return redirect(url_for("venues.list_page"))
 
     if request.method == "GET":
         initial_form = {field: venue[field] for field in FORM_FIELDS}
@@ -157,6 +184,9 @@ def edit_page(venue_id: int):
 @roles_required("organizer", "admin")
 def delete_action(venue_id: int):
     user = current_user()
+    if not is_verified_actor(user):
+        flash(NOT_VERIFIED_MESSAGE, "error")
+        return redirect(url_for("venues.list_page"))
     if delete_venue(venue_id=venue_id, user_id=_owner_filter_id(user)):
         flash(f"Venue #{venue_id} deleted.", "success")
     else:

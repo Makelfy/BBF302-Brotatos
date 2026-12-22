@@ -1,23 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Manage Events | Brotatos{% endblock %}
+{% block title %}Etkinlik yönetimi · yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
+<p class="breadcrumb">Etkinlikler</p>
+  <div class="card workspace-card">
     <div class="actions" style="justify-content: space-between;">
       <div>
-        <h1 style="margin: 0 0 0.25rem 0;">{{ "All Events (Admin)" if is_admin else "My Events" }}</h1>
-        <p class="muted" style="margin: 0;">
-          Create, edit, publish, cancel (keeps ticket history), or delete unsold events (FR-08).
-        </p>
+        <h1 style="margin: 0 0 0.25rem 0;">{{ "Etkinlik yönetimi" if is_admin else "Etkinliklerim" }}</h1>
+        <p class="muted">Taslakları düzenle, bilet türlerini belirle ve katılımcıları takip et.</p>
       </div>
-      <a href="{{ url_for('events.create_page') }}" class="btn">+ New Event</a>
+      {% if can_change %}
+        <a href="{{ url_for('events.create_page') }}" class="btn btn-primary">+ Etkinlik ekle</a>
+      {% else %}
+        <span class="muted">Profilin onaylı değil: etkinlik ekleyemez, düzenleyemez veya yayınlayamazsın. Bilet satışların durduruldu.</span>
+      {% endif %}
     </div>
 
     <div class="actions" style="margin-top: 1rem;">
-      <span class="muted">Filter status:</span>
-      <a href="{{ url_for('events.manage_page') }}" class="btn {{ '' if not status_filter else 'btn-secondary' }}">All</a>
+      <span class="muted">Durum</span>
+      <a href="{{ url_for('events.manage_page') }}" class="btn {{ 'active' if not status_filter else 'btn-secondary' }}">Tümü</a>
       {% for st in valid_statuses %}
-        <a href="{{ url_for('events.manage_page', status=st) }}" class="btn {{ '' if status_filter == st else 'btn-secondary' }}">{{ st }}</a>
+        <a href="{{ url_for('events.manage_page', status=st) }}" class="btn {{ 'active' if status_filter == st else 'btn-secondary' }}">{{ status_labels.get(st, st) }}</a>
       {% endfor %}
     </div>
 
@@ -25,11 +28,11 @@
       <table style="margin-top: 1rem;">
         <thead>
           <tr>
-            <th>Event</th>
-            <th>Venue &amp; Category</th>
-            <th>Starts</th>
-            <th>Status</th>
-            <th>Actions</th>
+            <th>Etkinlik</th>
+            <th>Mekân ve kategori</th>
+            <th>Başlangıç</th>
+            <th>Durum</th>
+            <th>İşlemler</th>
           </tr>
         </thead>
         <tbody>
@@ -40,7 +43,7 @@
                   <strong>{{ ev.title }}</strong>
                 </a>
                 {% if is_admin %}
-                  <div class="muted">by {{ ev.organizer_name }}</div>
+                  <div class="muted">{{ ev.organizer_name }}</div>
                 {% endif %}
               </td>
               <td>
@@ -48,25 +51,29 @@
                 <div class="muted">{{ ev.category_name }} · {{ ev.venue_district }}</div>
               </td>
               <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
-              <td><span class="badge badge-{{ ev.status }}">{{ ev.status }}</span></td>
+              <td><span class="badge badge-{{ ev.status }}">{{ status_labels.get(ev.status, ev.status) }}</span></td>
               <td>
                 <div class="actions">
-                  {% if ev.status in ('draft', 'published') %}
-                    <a href="{{ url_for('events.edit_page', event_id=ev.event_id) }}" class="btn btn-secondary">Edit</a>
+                  <a class="btn" href="{{ url_for('tickets.event_tickets_page',event_id=ev.event_id) }}">Bilet türleri</a>
+                  <a class="btn" href="{{ url_for('tickets.attendees_page',event_id=ev.event_id) }}">Katılımcılar</a>
+                  {% if can_change and ev.status in ('draft', 'published') %}
+                    <a href="{{ url_for('events.edit_page', event_id=ev.event_id) }}" class="btn btn-secondary">Düzenle</a>
                   {% endif %}
-                  {% if ev.status == 'draft' %}
-                    <form method="post" action="{{ url_for('events.publish_action', event_id=ev.event_id) }}" style="margin: 0;">
-                      <button type="submit">Publish</button>
+                  {% if can_change and ev.status == 'draft' and ev.organizer_status == 'verified' %}
+                    <form method="post" action="{{ url_for('events.publish_action', event_id=ev.event_id) }}" style="margin: 0;">{{ csrf_field() }}
+                      <button type="submit">Yayınla</button>
                     </form>
                   {% endif %}
                   {% if ev.status in ('draft', 'published') %}
-                    <form method="post" action="{{ url_for('events.cancel_action', event_id=ev.event_id) }}" style="margin: 0;">
-                      <button type="submit" class="btn-secondary">Cancel</button>
+                    <form method="post" action="{{ url_for('events.cancel_action', event_id=ev.event_id) }}" style="margin: 0;">{{ csrf_field() }}
+                      <button type="submit" class="btn-danger">İptal et</button>
                     </form>
                   {% endif %}
-                  <form method="post" action="{{ url_for('events.delete_action', event_id=ev.event_id) }}" style="margin: 0;">
-                    <button type="submit" class="btn-danger">Delete</button>
+                  {% if can_change %}
+                  <form method="post" action="{{ url_for('events.delete_action', event_id=ev.event_id) }}" style="margin: 0;">{{ csrf_field() }}
+                    <button type="submit" class="btn-danger">Sil</button>
                   </form>
+                  {% endif %}
                 </div>
               </td>
             </tr>
@@ -74,7 +81,7 @@
         </tbody>
       </table>
     {% else %}
-      <p class="muted" style="margin-top: 1rem;">No events match the current filter.</p>
+      <p class="muted" style="margin-top: 1rem;">Bu filtreye uygun etkinlik bulunamadı.</p>
     {% endif %}
   </div>
 {% endblock %}

@@ -1,20 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Top Organizers | Brotatos{% endblock %}
+{% block title %}Popüler organizatörler · yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
+<p class="breadcrumb">Organizatörler</p>
+  <div class="card workspace-card">
     <div class="actions" style="justify-content: space-between;">
       <div>
-        <h1 style="margin: 0 0 0.25rem 0;">Most-Followed Organizers</h1>
-        <p class="muted" style="margin: 0;">
-          Q-09 (FR-03): verified organizers ranked by total followers (<code>RANK()</code>) with growth over the last {{ days }} days (<code>COUNT ... FILTER</code>).
-        </p>
+        <h1 style="margin: 0 0 0.25rem 0;">En çok takip edilenler</h1>
+        <p class="muted">Sıralama toplam takipçi sayısına göre yapılır. Son {{ days }} gündeki artışı da görebilirsin.</p>
       </div>
       <div class="actions">
-        <a href="{{ url_for('organizers.top_page', days=7) }}" class="btn {% if days != 7 %}btn-secondary{% endif %}">7d</a>
-        <a href="{{ url_for('organizers.top_page', days=30) }}" class="btn {% if days != 30 %}btn-secondary{% endif %}">30d</a>
-        <a href="{{ url_for('organizers.top_page', days=90) }}" class="btn {% if days != 90 %}btn-secondary{% endif %}">90d</a>
-        <a href="{{ url_for('organizers.list_page') }}" class="btn btn-secondary">All Organizers</a>
+        <a href="{{ url_for('organizers.top_page', days=7) }}" class="btn {% if days == 7 %}active{% endif %}">7 gün</a>
+        <a href="{{ url_for('organizers.top_page', days=30) }}" class="btn {% if days == 30 %}active{% endif %}">30 gün</a>
+        <a href="{{ url_for('organizers.top_page', days=90) }}" class="btn {% if days == 90 %}active{% endif %}">90 gün</a>
+        <a href="{{ url_for('organizers.list_page') }}" class="btn btn-secondary">Tüm organizatörler</a>
       </div>
     </div>
 
@@ -22,11 +21,11 @@
       <table style="margin-top: 1rem;">
         <thead>
           <tr>
-            <th>Rank</th>
-            <th>Organizer</th>
-            <th>Total Followers</th>
-            <th>Last {{ days }} Days</th>
-            <th>Action</th>
+            <th>Sıra</th>
+            <th>Organizatör</th>
+            <th>Toplam takipçi</th>
+            <th>Son {{ days }} gün</th>
+            <th>İşlem</th>
           </tr>
         </thead>
         <tbody>
@@ -46,18 +45,18 @@
               <td>
                 {% if current_user %}
                   {% if current_user.user_id == org.organizer_id %}
-                    <span class="muted">Your profile</span>
+                    <span class="muted">Senin profilin</span>
                   {% elif org.organizer_id in followed_ids %}
-                    <form method="post" action="{{ url_for('organizers.unfollow_action', organizer_id=org.organizer_id) }}">
-                      <button type="submit" class="btn-secondary">Unfollow</button>
+                    <form method="post" action="{{ url_for('organizers.unfollow_action', organizer_id=org.organizer_id) }}">{{ csrf_field() }}
+                      <button type="submit" class="btn-secondary">Takibi bırak</button>
                     </form>
                   {% else %}
-                    <form method="post" action="{{ url_for('organizers.follow_action', organizer_id=org.organizer_id) }}">
-                      <button type="submit">Follow</button>
+                    <form method="post" action="{{ url_for('organizers.follow_action', organizer_id=org.organizer_id) }}">{{ csrf_field() }}
+                      <button type="submit">Takip et</button>
                     </form>
                   {% endif %}
                 {% else %}
-                  <a href="{{ url_for('organizers.login_page') }}" class="muted">Sign in to follow</a>
+                  <a href="{{ url_for('organizers.login_page',origin='organizer',item=org.organizer_id) }}" class="muted">Takip etmek için giriş yap</a>
                 {% endif %}
               </td>
             </tr>
@@ -65,7 +64,7 @@
         </tbody>
       </table>
     {% else %}
-      <p class="muted" style="margin-top: 1rem;">No verified organizers found yet.</p>
+      <p class="muted" style="margin-top: 1rem;">Henüz onaylı organizatör yok.</p>
     {% endif %}
   </div>
 {% endblock %}
