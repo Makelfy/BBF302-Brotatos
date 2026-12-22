@@ -37,6 +37,8 @@ STATUSES = {"active": True, "inactive": False}
 # Result codes from crud/admin_users.py -> (flash category, message).
 MESSAGES = {
     "ok": ("success", "User updated."),
+    "demoted": ("success", "User updated. Their organizer profile was suspended and ticket sales for "
+                           "their events stopped."),
     "unchanged": ("info", "Nothing changed: the user already has that value."),
     "not_found": ("error", "User not found."),
     "invalid_role": ("error", "Choose one of the roles: user, organizer or admin."),

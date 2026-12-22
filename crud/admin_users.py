@@ -11,7 +11,8 @@ so the rule lives in one place.
 
 Every action returns a short result code instead of raising, so the route can
 show a message: 'ok', 'unchanged', 'not_found', 'invalid_role', 'self',
-'last_admin', 'not_verified', 'forbidden'; delete_user also returns 'deleted',
+'last_admin', 'not_verified', 'forbidden'; change_role also returns 'demoted' (role
+set to 'user' and the organizer profile suspended with it); delete_user also returns 'deleted',
 'deactivated' or 'admin_target'.
 
 The 'last_admin' checks are defence in depth: with the 'forbidden' check an
@@ -114,7 +115,10 @@ def _lock_target(cur, user_id: int) -> tuple[str, bool] | None:
 
 
 def change_role(target_id: int, new_role: str, acting_admin_id: int) -> str:
-    """Set a user's role. Organizer requires a verified organizer profile (FR-07)."""
+    """Set a user's role. Organizer requires a verified organizer profile (FR-07).
+    Demoting to 'user' also suspends a verified organizer profile in the same
+    transaction, so users.role and organizer_profile.status cannot contradict each
+    other. The events keep their organizer_id; their ticket sales stop."""
     if new_role not in ROLES:
         return "invalid_role"
     if target_id == acting_admin_id:
@@ -130,13 +134,19 @@ def change_role(target_id: int, new_role: str, acting_admin_id: int) -> str:
         if role == new_role:
             return "unchanged"
         if new_role == "organizer":
-            cur.execute("SELECT 1 FROM organizer_profile WHERE organizer_id = %(id)s AND status = 'verified'",
+            cur.execute("SELECT 1 FROM organizer_profile WHERE organizer_id = %(id)s AND status = 'verified' FOR SHARE",
                         {"id": target_id})
             if cur.fetchone() is None:
                 return "not_verified"
         if role == "admin" and is_active and len(admins) <= 1:
             return "last_admin"
         cur.execute("UPDATE users SET role = %(role)s WHERE user_id = %(id)s", {"role": new_role, "id": target_id})
+        if new_role == "user":
+            cur.execute("""UPDATE organizer_profile SET status = 'suspended'
+                           WHERE organizer_id = %(id)s AND status = 'verified'
+                           RETURNING organizer_id""", {"id": target_id})
+            if cur.fetchone() is not None:
+                return "demoted"
         return "ok"
 
 

@@ -9,7 +9,11 @@
         <h1 style="margin: 0 0 0.25rem 0;">{{ "Etkinlik yönetimi" if is_admin else "Etkinliklerim" }}</h1>
         <p class="muted">Taslakları düzenle, bilet türlerini belirle ve katılımcıları takip et.</p>
       </div>
-      <a href="{{ url_for('events.create_page') }}" class="btn btn-primary">+ Etkinlik ekle</a>
+      {% if can_change %}
+        <a href="{{ url_for('events.create_page') }}" class="btn btn-primary">+ Etkinlik ekle</a>
+      {% else %}
+        <span class="muted">Profilin onaylı değil: etkinlik ekleyemez, düzenleyemez veya yayınlayamazsın. Bilet satışların durduruldu.</span>
+      {% endif %}
     </div>
 
     <div class="actions" style="margin-top: 1rem;">
@@ -52,10 +56,10 @@
                 <div class="actions">
                   <a class="btn" href="{{ url_for('tickets.event_tickets_page',event_id=ev.event_id) }}">Bilet türleri</a>
                   <a class="btn" href="{{ url_for('tickets.attendees_page',event_id=ev.event_id) }}">Katılımcılar</a>
-                  {% if ev.status in ('draft', 'published') %}
+                  {% if can_change and ev.status in ('draft', 'published') %}
                     <a href="{{ url_for('events.edit_page', event_id=ev.event_id) }}" class="btn btn-secondary">Düzenle</a>
                   {% endif %}
-                  {% if ev.status == 'draft' %}
+                  {% if can_change and ev.status == 'draft' and ev.organizer_status == 'verified' %}
                     <form method="post" action="{{ url_for('events.publish_action', event_id=ev.event_id) }}" style="margin: 0;">
                       <button type="submit">Yayınla</button>
                     </form>
@@ -65,9 +69,11 @@
                       <button type="submit" class="btn-danger">İptal et</button>
                     </form>
                   {% endif %}
+                  {% if can_change %}
                   <form method="post" action="{{ url_for('events.delete_action', event_id=ev.event_id) }}" style="margin: 0;">
                     <button type="submit" class="btn-danger">Sil</button>
                   </form>
+                  {% endif %}
                 </div>
               </td>
             </tr>
