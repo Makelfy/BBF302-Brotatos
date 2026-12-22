@@ -54,7 +54,10 @@ def test_order_pages_do_not_link_to_a_hidden_event_page(client, paid_order):  # 
     link = f'href="/events/{paid_order["event"]}"'
     assert all(link in html for html in pages(client, paid_order))
     paid_order["move"]("-2 days", "-1 day", "completed")
-    assert client.get(f"/events/{paid_order['event']}").status_code == 404
+    # Non-buyers get 404 on completed events; buyers keep read-only access (#47),
+    # while order pages omit the public event link once the event is no longer published.
+    assert app.test_client().get(f"/events/{paid_order['event']}").status_code == 404
+    assert client.get(f"/events/{paid_order['event']}").status_code == 200
     assert not any(link in html for html in pages(client, paid_order))
 
 
