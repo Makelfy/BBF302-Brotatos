@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
@@ -145,7 +145,9 @@ def _parse_price(text: str | None) -> Decimal | None:
         return None
     if price is None or not price.is_finite() or price < 0:
         return None
-    return min(price, Decimal(10**9))  # a huge number means no price limit
+    price = min(price, Decimal(10**9))  # a huge number means no price limit
+    # prices have 2 decimals; rounding down never lets in a ticket above the limit.
+    return price.quantize(Decimal("0.01"), rounding=ROUND_DOWN)
 
 
 @orders_bp.get("/tickets/available")

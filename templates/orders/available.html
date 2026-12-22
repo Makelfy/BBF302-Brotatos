@@ -29,7 +29,7 @@
       </select>
       <label class="muted">Başlangıç <input type="date" name="date_from" value="{{ date_from }}"></label>
       <label class="muted">Bitiş <input type="date" name="date_to" value="{{ date_to }}"></label>
-      <input type="number" name="max_price" value="{{ max_price }}" min="0" step="1" aria-label="En yüksek fiyat (TL)" placeholder="En yüksek fiyat (TL)" style="max-width: 12rem;">
+      <input type="number" name="max_price" value="{{ max_price }}" min="0" step="0.01" aria-label="En yüksek fiyat (TL)" placeholder="En yüksek fiyat (TL)" style="max-width: 12rem;">
       <button type="submit">Filtrele</button>
       <a href="{{ url_for('orders.available_page') }}" class="btn btn-secondary">Temizle</a>
     </form>
