@@ -25,8 +25,8 @@ only the first section of `NFR07_RESULTS.md`; the results of other machines belo
 
 ## Generated data and the rules between tables
 
-The generated rows follow the same rules as rows made in the app, so that they can also be
-loaded when the database checks these rules itself (`sql/rules.sql`). `check_rules_nfr07.sql` counts the rows that break one:
+The database checks these rules itself (`sql/rules.sql`), so the generated rows must follow
+them. `check_rules_nfr07.sql` counts the rows that break one:
 
 - published and completed events never overlap at a venue, and published events have a
   verified organizer; an event is completed only after its end;
@@ -38,8 +38,8 @@ loaded when the database checks these rules itself (`sql/rules.sql`). `check_rul
 - created, paid and refunded times are in order, and organizers are verified by an admin;
 - favorites never point to a draft event, and ticket codes are 8-16 letters or digits.
 
-Checked on 22 December 2026 on a fresh database: 0 violations of every rule, and the load took
-1.6 s. The same check on data of the previous generator found violations in 8 of its 12 counts
+Checked on 22 December 2026 on a fresh database: 0 violations of every rule. The load took
+2.7 s with the triggers of `sql/rules.sql` and 1.6 s without them; the query times did not change. The same check on data of the previous generator found violations in 8 of its 12 counts
 (for example 29,998 orders with tickets of two events), so the check does detect them.
 
 ## What is measured
@@ -50,7 +50,7 @@ measured SQL is always the code the app runs. Each query: one warm-up run, then 
 median of five runs, first without and then with the NFR-07 indexes
 (`sql/tables/event.sql`: `event(category_id)`, `event(venue_id)`, `event(organizer_id)`,
 partial `event(start_datetime) WHERE status = 'published'`). `ticket_category(event_id)` gets
-no extra index: the existing `UNIQUE (event_id, name)` constraint already builds a B-tree whose
+no extra index: the unique index on `(event_id, lower(name))` is already a B-tree whose
 leading column is `event_id`, which serves every lookup and join on `event_id`.
 
 - Q-08 uses the FR-01 search function without filters and with city set to İstanbul.
