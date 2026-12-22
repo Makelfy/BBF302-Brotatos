@@ -16,6 +16,7 @@ from crud.users import (
     update_profile,
 )
 from routes._auth import current_user, login_required
+from routes._input import length_error
 
 users_bp = Blueprint("users", __name__)
 
@@ -41,6 +42,11 @@ def register_page():
 
         if password != confirm_password:
             flash("Şifreler eşleşmiyor.", "error")
+            return render_template("users/register.html", form=request.form)
+
+        error = length_error(("Ad soyad", full_name, 100), ("E-posta", email, 255), ("Telefon", phone, 20))
+        if error:
+            flash(error, "error")
             return render_template("users/register.html", form=request.form)
 
         try:
@@ -70,7 +76,7 @@ def register_page():
 @users_bp.get("/profile")
 @login_required
 def profile_page():
-    return render_template("users/profile.html", user=current_user())
+    return render_template("users/profile.html", user=current_user(), form={})
 
 
 @users_bp.post("/profile/edit")
@@ -83,6 +89,11 @@ def edit_profile_action():
     if not full_name:
         flash("Ad soyad boş olamaz.", "error")
         return redirect(url_for("users.profile_page"))
+
+    error = length_error(("Ad soyad", full_name, 100), ("Telefon", phone, 20))
+    if error:
+        flash(error, "error")
+        return render_template("users/profile.html", user=user, form=request.form)
 
     try:
         updated = update_profile(user["user_id"], full_name=full_name, phone=phone)

@@ -20,7 +20,7 @@
       <input id="city" name="city" type="text" maxlength="50" required value="{{ form.get('city', '') }}" />
 
       <label for="capacity">Kapasite *</label>
-      <input id="capacity" name="capacity" type="number" min="1" step="1" required value="{{ form.get('capacity', '') }}" style="width: 100%;" />
+      <input id="capacity" name="capacity" type="number" min="1" max="2147483647" step="1" required value="{{ form.get('capacity', '') }}" style="width: 100%;" />
 
       <div style="margin-top: 1rem;" class="actions">
         <button type="submit">{{ "Değişiklikleri kaydet" if mode == "edit" else "Mekân ekle" }}</button>

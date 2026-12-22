@@ -1,5 +1,6 @@
 import os
 
+import psycopg
 from dotenv import load_dotenv
 from flask import Flask, g, render_template, request, session
 
@@ -62,6 +63,28 @@ def load_current_user() -> None:
 init_csrf(app)  # after load_current_user, so the 403 page shows the signed-in header
 
 
+# These pages handle NUL characters themselves (own message, or the character is removed).
+NUL_CHECKED_BY_ROUTE = ("categories.create_action", "categories.edit_page",
+                        "favorites.note_action", "orders.available_page")
+
+
+def _bad_request(message: str):
+    return render_template("error.html", code=400, title="Bad Request", message=message), 400
+
+
+@app.before_request
+def reject_nul_characters():
+    """PostgreSQL text cannot contain NUL (0x00), so no form field or query parameter may."""
+    if request.endpoint in NUL_CHECKED_BY_ROUTE:
+        return None
+    for source in (request.args, request.form):
+        for name, value in source.items(multi=True):
+            if "\x00" in name or "\x00" in value:
+                return _bad_request("Gönderdiğin metinde geçersiz bir karakter var. "
+                                    "Önceki sayfaya dön, metni düzelt ve tekrar dene.")
+    return None
+
+
 @app.context_processor
 def inject_user_context() -> dict:
     return {
@@ -117,6 +140,14 @@ def not_found_error(_error):
         ),
         404,
     )
+
+
+@app.errorhandler(psycopg.DataError)
+def data_error(error):
+    """Safety net: PostgreSQL refused a value that the form checks let through."""
+    app.logger.warning("Value rejected by the database on %s", request.path, exc_info=error)
+    return _bad_request("Gönderdiğin değerlerden biri çok uzun, çok büyük veya geçersiz. "
+                        "Önceki sayfaya dön, düzelt ve tekrar dene.")
 
 
 if __name__ == "__main__":

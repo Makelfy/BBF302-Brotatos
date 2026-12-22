@@ -16,10 +16,10 @@
 
     <form method="post" action="{{ url_for('users.edit_profile_action') }}">{{ csrf_field() }}
       <label for="full_name">Ad soyad *</label>
-      <input id="full_name" name="full_name" type="text" maxlength="100" required value="{{ user.full_name }}" />
+      <input id="full_name" name="full_name" type="text" maxlength="100" required value="{{ form.get('full_name', user.full_name) }}" />
 
       <label for="phone">Telefon</label>
-      <input id="phone" name="phone" type="tel" maxlength="20" placeholder="+905551234567" value="{{ user.phone or '' }}" />
+      <input id="phone" name="phone" type="tel" maxlength="20" placeholder="+905551234567" value="{{ form.get('phone', user.phone or '') }}" />
 
       <div style="margin-top: 1rem;">
         <button type="submit">Profili kaydet</button>

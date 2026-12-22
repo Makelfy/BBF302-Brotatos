@@ -25,6 +25,7 @@ from crud.venue import (
 )
 from crud.organizer_profile import get_organizer_profile
 from routes._auth import current_user, roles_required
+from routes._input import length_error, max_number_error
 
 venues_bp = Blueprint("venues", __name__)
 
@@ -59,10 +60,17 @@ def _can_manage_venue(user: dict | None, venue: dict) -> bool:
 def _read_form() -> tuple[dict, str | None]:
     """Read and validate the venue form. Returns (values, error message or None)."""
     values = {field: (request.form.get(field) or "").strip() for field in FORM_FIELDS}
+    error = length_error(("Ad", values["name"], 150), ("Adres", values["address"], 255),
+                         ("İlçe", values["district"], 50), ("Şehir", values["city"], 50))
+    if error:
+        return values, error
     if not all(values[field] for field in ("name", "address", "district", "city")):
         return values, "Ad, adres, ilçe ve şehir zorunlu."
     try:
         values["capacity"] = int(values["capacity"])
+        error = max_number_error("Kapasite", values["capacity"])
+        if error:
+            return values, error
     except ValueError:
         return values, "Kapasite tam sayı olmalı."
     if values["capacity"] <= 0:
