@@ -15,6 +15,7 @@ so they can only touch their own events. An admin passes None to act on any even
 """
 from datetime import datetime
 
+from psycopg import errors
 from psycopg.rows import dict_row
 
 from crud.ticket_order import cancel_orders_of_event
@@ -47,6 +48,9 @@ VERIFIED_OWNER_FILTER = f"(%(organizer_id)s::int IS NULL OR (e.organizer_id = %(
 
 class EventUpdateError(Exception):
     """Raised when an event edit would violate cross-table venue or ticket rules."""
+
+
+VENUE_TAKEN = "Bu mekânda aynı saatlerde yayında olan başka bir etkinlik var. Tarihi veya mekânı değiştir."
 
 
 # ---------------------------------------------------------------- C ----------
@@ -133,7 +137,9 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
 
     Completed and cancelled events cannot be edited, and a suspended organizer
     cannot edit their events (returns False).
-    Raises EventUpdateError if a cross-table venue/ticket rule would be violated.
+    Raises EventUpdateError if a cross-table venue/ticket rule would be violated,
+    or if a published event would overlap another one at the same venue
+    (exclusion constraint event_venue_no_overlap).
     """
     params = {
         "event_id": event_id, "organizer_id": organizer_id,
@@ -190,23 +196,27 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
                 f"({max_sales_end.strftime('%Y-%m-%d %H:%M %Z')})."
             )
 
-        cur.execute(
-            """
-            UPDATE event
-            SET venue_id = %(venue_id)s, category_id = %(category_id)s,
-                title = trim(%(title)s), description = %(description)s,
-                start_datetime = %(start_datetime)s, end_datetime = %(end_datetime)s
-            WHERE event_id = %(event_id)s
-            RETURNING event_id
-            """,
-            params,
-        )
+        try:
+            cur.execute(
+                """
+                UPDATE event
+                SET venue_id = %(venue_id)s, category_id = %(category_id)s,
+                    title = trim(%(title)s), description = %(description)s,
+                    start_datetime = %(start_datetime)s, end_datetime = %(end_datetime)s
+                WHERE event_id = %(event_id)s
+                RETURNING event_id
+                """,
+                params,
+            )
+        except errors.ExclusionViolation as exc:
+            raise EventUpdateError(VENUE_TAKEN) from exc
         return cur.fetchone() is not None
 
 
 def publish_event(event_id: int, organizer_id: int | None) -> bool:
     """'draft' -> 'published', only for an event that has not started yet and
-    whose organizer is verified (also when an admin publishes it)."""
+    whose organizer is verified (also when an admin publishes it).
+    Raises EventUpdateError if another published event overlaps at the venue."""
     sql = f"""
         UPDATE event e SET status = 'published'
         WHERE e.event_id = %(event_id)s
@@ -216,9 +226,12 @@ def publish_event(event_id: int, organizer_id: int | None) -> bool:
           AND e.start_datetime > now()
         RETURNING e.event_id
     """
-    with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(sql, {"event_id": event_id, "organizer_id": organizer_id})
-        return cur.fetchone() is not None
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(sql, {"event_id": event_id, "organizer_id": organizer_id})
+            return cur.fetchone() is not None
+    except errors.ExclusionViolation as exc:
+        raise EventUpdateError(VENUE_TAKEN) from exc
 
 
 def cancel_event(event_id: int, organizer_id: int | None) -> bool:

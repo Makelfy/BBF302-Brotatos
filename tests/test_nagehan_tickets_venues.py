@@ -12,7 +12,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
-from conftest import run_sql
+from conftest import delete_events, run_sql
 
 from app import app
 from crud import attendee, ticket_order
@@ -71,11 +71,7 @@ def make_event():
 
     yield _make
     if events:
-        run_sql("""DELETE FROM ticket_order WHERE order_id IN (
-                     SELECT t.order_id FROM ticket t
-                     JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
-                     WHERE tc.event_id = ANY(%(ids)s))""", {"ids": events})
-        run_sql("DELETE FROM event WHERE event_id = ANY(%(ids)s)", {"ids": events})
+        delete_events(events)
     if venues:
         run_sql("DELETE FROM venue WHERE venue_id = ANY(%(ids)s)", {"ids": venues})
 
@@ -144,8 +140,9 @@ def test_suspended_organizer_cannot_add_ticket_category(client, make_user, make_
 
 
 def test_admin_can_still_add_ticket_category_for_suspended_organizer(make_user, make_profile, make_event):
-    org = verified_organizer(make_user, make_profile, status="suspended")
+    org = verified_organizer(make_user, make_profile)
     event_id, _ = make_event(org["user_id"])
+    run_sql("UPDATE organizer_profile SET status = 'suspended' WHERE organizer_id = %(id)s", {"id": org["user_id"]})
     start = NOW + timedelta(hours=2)
     assert create_ticket_category(event_id, None, "VIP", Decimal("1"), 1,
                                   NOW, start - timedelta(hours=1)) is not None

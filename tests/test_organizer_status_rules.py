@@ -92,8 +92,9 @@ def test_only_pending_can_be_rejected_and_only_by_an_admin(client, make_user, or
 
 def test_rejected_status_needs_a_time(make_user, make_profile):
     user_id = make_user()["user_id"]
+    make_profile(user_id, status="pending")
     with pytest.raises(psycopg.errors.CheckViolation) as exc:
-        make_profile(user_id, status="rejected")
+        run_sql("UPDATE organizer_profile SET status = 'rejected' WHERE organizer_id = %(id)s", {"id": user_id})
     assert exc.value.diag.constraint_name == "organizer_profile_rejected_chk"
 
 

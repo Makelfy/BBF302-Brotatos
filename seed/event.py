@@ -7,6 +7,8 @@ Population plan (Milestone 2, section 7):
   - past events are 'completed'; future ones are mostly 'published',
     some 'draft' or 'cancelled'
   - every venue hosts several events (about 40 venues -> at least 3 each)
+  - two events that are not cancelled never overlap at the same venue: the later one
+    is moved by whole weeks, so it keeps its weekday and hour
 """
 import re
 from datetime import datetime, timedelta, timezone
@@ -118,6 +120,64 @@ def _random_between(rng, start: datetime, end: datetime) -> datetime:
     return start + timedelta(seconds=rng.uniform(0, (end - start).total_seconds()))
 
 
+def overlaps(start, end, other_start, other_end) -> bool:
+    """True if [start, end) and [other_start, other_end) share a moment. Like tstzrange,
+    an event may start exactly when the previous one ends."""
+    return start < other_end and other_start < end
+
+
+def is_free(start, end, busy) -> bool:
+    """True if [start, end) overlaps none of the (start, end) pairs in `busy`."""
+    return not any(overlaps(start, end, s, e) for s, e in busy)
+
+
+def weeks_to_free_slot(start, end, busy, *, step: int = 1, max_weeks: int = 520,
+                       earliest=None, latest=None) -> int | None:
+    """Smallest number of whole weeks that moves [start, end) to a free slot: 0 if it is
+    free already, negative when `step` is -1. None if there is no free slot within
+    `max_weeks`, or before the event would start before `earliest` or end after `latest`."""
+    for weeks in range(max_weeks + 1):
+        delta = timedelta(weeks=weeks * step)
+        if (earliest and start + delta < earliest) or (latest and end + delta >= latest):
+            return None
+        if is_free(start + delta, end + delta, busy):
+            return weeks * step
+    return None
+
+
+def separate_overlaps(rows: list[dict], ready_at: dict, now: datetime) -> None:
+    """Move events (in place) until no two of them overlap at a venue; cancelled events do
+    not occupy their venue. Uses no random numbers, so the other generated data is unchanged.
+
+    Upcoming events move to a later week. Completed events move to a later week if they
+    still end before `now`, otherwise to an earlier week after the organizer's verification
+    (`ready_at`: organizer_id -> time)."""
+    busy: dict[int, list[tuple]] = {}
+    for row in sorted((r for r in rows if r["status"] != "cancelled"), key=lambda r: r["start_datetime"]):
+        taken = busy.setdefault(row["venue_id"], [])
+        start, end = row["start_datetime"], row["end_datetime"]
+        ready = ready_at[row["organizer_id"]]
+
+        if row["status"] == "completed":
+            weeks = weeks_to_free_slot(start, end, taken, latest=now)
+            if weeks is None:
+                weeks = weeks_to_free_slot(start, end, taken, step=-1, earliest=ready + timedelta(days=7))
+        else:
+            weeks = weeks_to_free_slot(start, end, taken)
+        if weeks is None:  # the venue has no free week left: this event did not take place
+            row["status"] = "cancelled"
+            continue
+
+        if weeks:
+            new_start, new_end = start + timedelta(weeks=weeks), end + timedelta(weeks=weeks)
+            row["start_datetime"], row["end_datetime"] = new_start, new_end
+            if weeks < 0:  # still created before it starts, and after the verification
+                row["created_at"] = max(row["created_at"] + timedelta(weeks=weeks), ready + timedelta(hours=1))
+            if row["title"].endswith(f" {start.year}"):  # festivals carry their year
+                row["title"] = row["title"].removesuffix(str(start.year)) + str(new_start.year)
+        taken.append((row["start_datetime"], row["end_datetime"]))
+
+
 def _load_prerequisites(cur):
     cur.execute("""
         SELECT op.organizer_id, COALESCE(op.verified_at, op.applied_at)
@@ -176,6 +236,8 @@ def build_events(fake, rng, organizers, venues, categories) -> list[dict]:
         created_at = start - timedelta(days=rng.randint(14, 120), hours=rng.randint(0, 23))
         created_at = max(created_at, organizer_ready_at + timedelta(hours=1))
         created_at = min(created_at, now - timedelta(hours=rng.randint(1, 72)))
+        # An organizer verified in the last days created it right after the verification.
+        created_at = max(created_at, min(organizer_ready_at + timedelta(hours=1), now))
 
         description = None
         if rng.random() < DESCRIPTION_RATE:
@@ -194,6 +256,7 @@ def build_events(fake, rng, organizers, venues, categories) -> list[dict]:
             "created_at": created_at,
         })
 
+    separate_overlaps(rows, dict(organizers), now)
     return rows
 
 

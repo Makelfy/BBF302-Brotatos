@@ -6,8 +6,10 @@ Population plan (Milestone 2, section 7):
     (one or two ticket categories of that event)
   - an order is placed inside the category's sales window, after the user registered,
     and never in the future, so it is always before the event starts
-  - most orders are paid; some are refunded (before the event) or cancelled,
-    and recent orders for upcoming events may still be pending
+  - most orders are paid; some are refunded (before the event) or cancelled
+  - an unpaid order holds its seats for 15 minutes only, so an order is pending if it is
+    younger than that and cancelled otherwise; an unpaid order of the demo account is
+    dated a few minutes ago, so it can be paid right after seeding
   - orders of cancelled events are refunded
   - the quota of a category is never exceeded: pending and paid tickets count as sold,
     cancelled tickets do not (the same rule the purchase transaction and Q-08 use)
@@ -18,9 +20,13 @@ Population plan (Milestone 2, section 7):
 """
 from datetime import datetime, timedelta, timezone
 
+from crud.ticket_order import HOLD_MINUTES
+
 TOTAL_ORDERS = 3000
 DEMO_USER_EMAIL = "user@brotatos.test"
 DEMO_USER_ORDERS = 6
+HOLD = timedelta(minutes=HOLD_MINUTES)
+DEMO_PENDING_AGE = timedelta(minutes=2)
 
 # Number of tickets in one order: 1..5, small orders are the most common.
 TICKET_COUNT_WEIGHTS = [0.40, 0.30, 0.15, 0.10, 0.05]
@@ -128,8 +134,14 @@ def build_orders(fake, rng, users, events, now: datetime | None = None) -> list[
             continue  # sold out, like the purchase transaction would refuse it
 
         status = _order_status(rng, event, created_at, now)
+        if status == "pending":
+            if user is demo_user and now - DEMO_PENDING_AGE <= latest:
+                created_at = max(created_at, now - DEMO_PENDING_AGE)
+            if now - created_at >= HOLD:
+                status = "cancelled"  # not paid in time
         paid = status in ("paid", "refunded")
-        paid_at = created_at + timedelta(minutes=rng.randint(1, 30)) if paid else None
+        # Paid while the order was held (at most 14.5 minutes), not in the future.
+        paid_at = min(created_at + timedelta(seconds=29 * rng.randint(1, 30)), now) if paid else None
         refunded_at = None
         if status == "refunded":
             # A refund happens before the event (or when the event is cancelled).
