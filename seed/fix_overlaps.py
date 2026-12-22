@@ -42,6 +42,7 @@ MOVE_SALES_SQL = """
     SET sales_end = LEAST(tc.sales_end + %(delta)s, e.start_datetime)
     FROM event e
     WHERE e.event_id = tc.event_id AND e.event_id = %(event_id)s
+      AND tc.sales_end > now()  -- a closed sale (Early Bird) does not open again
 """
 
 
@@ -95,6 +96,8 @@ def fix_overlaps(cur, apply: bool = False) -> tuple[list[tuple[dict, int]], list
     if apply:
         # No event may be added or changed between reading and writing.
         cur.execute("LOCK TABLE event IN SHARE ROW EXCLUSIVE MODE")
+        # Same as crud/event.complete_ended_events: ended events no longer block a venue.
+        cur.execute("UPDATE event SET status = 'completed' WHERE status = 'published' AND end_datetime < now()")
     cur.execute("SELECT now()")
     now = cur.fetchone()[0]
     cur.execute(LOAD_SQL)

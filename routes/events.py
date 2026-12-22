@@ -418,10 +418,13 @@ def edit_page(event_id: int):
 @roles_required("organizer", "admin")
 def publish_action(event_id: int):
     user = current_user()
-    if publish_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
-        flash(f"#{event_id} numaralı etkinlik yayınlandı.", "success")
-    else:
-        flash("Etkinlik yayınlanamadı. Sana ait, yaklaşan bir taslak olmalı ve organizatörü onaylı olmalı.", "error")
+    try:
+        if publish_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
+            flash(f"#{event_id} numaralı etkinlik yayınlandı.", "success")
+        else:
+            flash("Etkinlik yayınlanamadı. Sana ait, yaklaşan bir taslak olmalı ve organizatörü onaylı olmalı.", "error")
+    except EventUpdateError as exc:
+        flash(f"Etkinlik yayınlanamadı. {exc}", "error")
     return redirect(request.referrer or url_for("events.manage_page"))
 
 

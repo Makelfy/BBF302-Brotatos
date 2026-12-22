@@ -42,6 +42,22 @@ def run_sql(sql: str, params: dict | None = None) -> list[tuple]:
         return cur.fetchall() if cur.description else []
 
 
+def delete_events(event_ids: list[int]) -> None:
+    """Test clean-up: delete events with all their orders. Paid orders cannot be deleted
+    (sql/rules.sql), so the triggers are off inside this one transaction."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SET LOCAL lock_timeout = '10s'")
+        for table in ("ticket_order", "ticket"):
+            cur.execute(f"ALTER TABLE {table} DISABLE TRIGGER USER")
+        cur.execute("""DELETE FROM ticket_order WHERE order_id IN (
+                         SELECT t.order_id FROM ticket t
+                         JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+                         WHERE tc.event_id = ANY(%(ids)s))""", {"ids": event_ids})
+        cur.execute("DELETE FROM event WHERE event_id = ANY(%(ids)s)", {"ids": event_ids})
+        for table in ("ticket_order", "ticket"):
+            cur.execute(f"ALTER TABLE {table} ENABLE TRIGGER USER")
+
+
 @pytest.fixture(autouse=True)
 def _csrf_off():
     """Most tests post forms directly, without loading the page first. CSRF protection
@@ -85,8 +101,10 @@ def make_profile():
 
     def _make(user_id: int, status: str = "verified") -> None:
         run_sql(
-            """INSERT INTO organizer_profile (organizer_id, display_name, status)
-               VALUES (%(id)s, 'Pytest Organizer', %(status)s)""",
+            """INSERT INTO organizer_profile (organizer_id, display_name, status, verified_at, rejected_at)
+               VALUES (%(id)s, 'Pytest Organizer', %(status)s::varchar,
+                       CASE WHEN %(status)s::varchar IN ('verified', 'suspended') THEN now() END,
+                       CASE WHEN %(status)s::varchar = 'rejected' THEN now() END)""",
             {"id": user_id, "status": status},
         )
 
