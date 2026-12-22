@@ -27,5 +27,11 @@ def test_event_forms_list_more_than_200_venues(make_user, make_profile, make_eve
             resp = client.get(page)
             assert resp.status_code == 200
             assert resp.get_data(as_text=True).count(f"{tag}-") >= 210
+        listing = client.get("/venues", query_string={"q": tag})
+        assert listing.status_code == 200
+        html = listing.get_data(as_text=True)
+        assert html.count(f"{tag}-") == 210
+        assert "<strong>210</strong><span>Mekân</span>" in html
+        assert "<strong>2100</strong><span>Toplam kapasite</span>" in html
     finally:
         run_sql("DELETE FROM venue WHERE name LIKE %(p)s", {"p": f"{tag}-%"})

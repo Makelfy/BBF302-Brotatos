@@ -277,6 +277,10 @@ BEGIN
             PERFORM rule_violation('ticket_quota', format('all %s tickets of this category are taken', category.quota));
         END IF;
 
+        -- Different categories have different locks. Serialize additions to the
+        -- same order before reading its tickets, including the one-event check.
+        PERFORM 1 FROM ticket_order WHERE order_id = NEW.order_id FOR NO KEY UPDATE;
+
         IF EXISTS (SELECT 1 FROM ticket t
                    JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
                    WHERE t.order_id = NEW.order_id AND tc.event_id <> category.event_id) THEN

@@ -96,7 +96,7 @@ def list_page():
         city=city,
         search=search,
         created_by=user["user_id"] if only_mine else None,
-        limit=200,
+        limit=None,  # The summary cards aggregate the full filtered list.
     )
     return render_template(
         "venues/list.html",

@@ -82,6 +82,9 @@ def test_order_page_shows_the_limit_and_the_reason(client, sale):
     make_older(sale["order"], 16)
     html = client.get(page).get_data(as_text=True)
     assert "Ödeme süresi dolduğu için" in html and f"{page}/pay" not in html
+    codes = run_sql("SELECT ticket_code FROM ticket WHERE order_id = %(order)s", sale)
+    assert "data-copy" not in html
+    assert all(code not in html for (code,) in codes)
 
 
 def test_an_order_locked_by_another_transaction_is_skipped(sale):

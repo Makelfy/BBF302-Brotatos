@@ -3,6 +3,8 @@
 Every test sends plain SQL, without the application code, and checks which rule refused it.
 """
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import psycopg
@@ -283,6 +285,32 @@ def test_order_limits(sale, org, make_event):  # noqa: F811
     for _ in range(ticket_order.MAX_TICKETS_PER_ORDER - 1):
         run_sql(ADD_TICKET, sale)
     refused("ticket_order_max_tickets", ADD_TICKET, sale)
+
+
+def test_concurrent_last_ticket_in_different_categories(sale):
+    second = sale | {"category": add_category(sale["event"], name="VIP", quota=20)}
+    with db.get_connection() as setup:
+        for _ in range(8):
+            setup.execute(ADD_TICKET, second)
+    with ThreadPoolExecutor(1) as pool, db.get_connection() as other:
+        with db.get_connection() as first:
+            # Nine tickets are committed. Hold the tenth until the other insert starts.
+            first.execute(ADD_TICKET, sale)
+            pending = pool.submit(other.execute, ADD_TICKET, second)
+            for _ in range(100):
+                if pending.done() or first.execute(
+                    "SELECT %s = ANY(pg_blocking_pids(%s))",
+                    (first.info.backend_pid, other.info.backend_pid),
+                ).fetchone()[0]:
+                    break
+                time.sleep(0.05)
+            else:
+                pytest.fail("Second insert did not start")
+        with pytest.raises(psycopg.errors.CheckViolation) as exc:
+            pending.result(timeout=10)
+        assert exc.value.diag.constraint_name == "ticket_order_max_tickets"
+        other.rollback()
+    assert run_sql("SELECT count(*) FROM ticket WHERE order_id = %(order)s", sale) == [(10,)]
 
 
 def test_order_needs_a_ticket(sale):
