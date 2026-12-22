@@ -5,7 +5,7 @@
 <p class="breadcrumb">Keşfet</p>
   <div class="card workspace-card">
     <h1 style="margin: 0 0 0.25rem 0;">Bilet bul</h1>
-    <p class="muted">Satışta olan etkinlikleri şehir ve ilçeye göre filtrele.</p>
+    <p class="muted">Satışta olan etkinlikleri kelime, kategori, tarih, fiyat, şehir ve ilçeye göre filtrele.</p>
 
     <form method="get" action="{{ url_for('orders.available_page') }}" class="actions" style="margin-top: 1rem;">
       <select name="city" aria-label="Şehir" style="max-width: 12rem;">
@@ -20,6 +20,16 @@
           <option value="{{ d }}" {% if d == district %}selected{% endif %}>{{ d }}</option>
         {% endfor %}
       </select>
+      <input type="search" name="q" value="{{ q }}" aria-label="Başlık veya açıklamada ara" placeholder="Başlık veya açıklamada ara" maxlength="100" style="max-width: 16rem;">
+      <select name="category" aria-label="Kategori" style="max-width: 12rem;">
+        <option value="">Tüm kategoriler</option>
+        {% for c in categories %}
+          <option value="{{ c.category_id }}" {% if c.category_id == category_id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+      <label class="muted">Başlangıç <input type="date" name="date_from" value="{{ date_from }}"></label>
+      <label class="muted">Bitiş <input type="date" name="date_to" value="{{ date_to }}"></label>
+      <input type="number" name="max_price" value="{{ max_price }}" min="0" step="0.01" aria-label="En yüksek fiyat (TL)" placeholder="En yüksek fiyat (TL)" style="max-width: 12rem;">
       <button type="submit">Filtrele</button>
       <a href="{{ url_for('orders.available_page') }}" class="btn btn-secondary">Temizle</a>
     </form>
@@ -39,7 +49,10 @@
         <tbody>
           {% for e in events %}
             <tr>
-              <td><a href="{{ url_for('events.detail_page', event_id=e.event_id) }}"><strong>{{ e.title }}</strong></a></td>
+              <td>
+                <a href="{{ url_for('events.detail_page', event_id=e.event_id) }}"><strong>{{ e.title }}</strong></a>
+                <div class="muted">{{ e.category_name }}</div>
+              </td>
               <td>{{ e.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
               <td>
                 {{ e.venue_name }}

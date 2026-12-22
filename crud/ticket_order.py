@@ -6,9 +6,11 @@ author: nusret yavuz
   u  pay, refund, rename a ticket   FR-04, FR-05
   d  delete an unpaid order         FR-05
   u  cancel orders of a cancelled event (called by crud/event.py)
-  Q-08  events with tickets left    FR-01, FR-04
+  Q-08  events with tickets left, with search filters   FR-01, FR-04
 """
 import secrets
+from datetime import date
+from decimal import Decimal
 
 from psycopg.rows import dict_row
 
@@ -270,19 +272,40 @@ def delete_pending_order(order_id: int, user_id: int) -> bool:
 
 # ---------------------------------------------------------------- Q-08 -------
 
-def list_events_with_tickets_left(city: str | None = None, district: str | None = None) -> list[dict]:
+# turkish upper and lower case letters, same order (used by translate() in sql).
+# I, İ and ı all become i, so "indie" finds "Indie" and "ışık" finds "IŞIK".
+TR_UPPER = "ABCÇDEFGĞHIİıJKLMNOÖPQRSŞTUÜVWXYZÂÎÛ"
+TR_LOWER = "abcçdefgğhiiijklmnoöpqrsştuüvwxyzâîû"
+assert len(TR_UPPER) == len(TR_LOWER)
+
+
+def _like_pattern(text: str) -> str:
+    """'%text%' in turkish lower case; % _ and \\ typed by the user match literally."""
+    text = text.translate(str.maketrans(TR_UPPER, TR_LOWER)).lower()
+    text = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{text}%"
+
+
+def list_events_with_tickets_left(city: str | None = None, district: str | None = None,
+                                  keyword: str | None = None, category_id: int | None = None,
+                                  date_from: date | None = None, date_to: date | None = None,
+                                  max_price: Decimal | None = None) -> list[dict]:
     """Q-08: upcoming published events whose tickets can be bought right now, with the
-    lowest price and the number of tickets left. none means no filter."""
+    lowest price and the number of tickets left. none means no filter.
+    keyword searches the title and description; dates are istanbul days (inclusive);
+    with max_price only the categories at or under that price count."""
     sql = """
         SELECT e.event_id,
                e.title,
                e.start_datetime,
+               cat.name                            AS category_name,
                v.name                              AS venue_name,
                v.district,
                v.city,
                MIN(tc.price)                       AS lowest_price,
                SUM(tc.quota - COALESCE(s.sold, 0)) AS tickets_left
         FROM event e
+        JOIN category cat       ON cat.category_id = e.category_id
         JOIN venue v            ON v.venue_id = e.venue_id
         JOIN organizer_profile op ON op.organizer_id = e.organizer_id
         JOIN ticket_category tc ON tc.event_id = e.event_id
@@ -300,13 +323,30 @@ def list_events_with_tickets_left(city: str | None = None, district: str | None 
           AND e.start_datetime > now()
           AND (%(city)s::varchar IS NULL OR v.city = %(city)s)
           AND (%(district)s::varchar IS NULL OR v.district = %(district)s)
+          -- keyword: both sides in turkish lower case (works with any database locale)
+          AND (%(pattern)s::varchar IS NULL
+               OR translate(e.title, %(upper)s, %(lower)s) LIKE %(pattern)s ESCAPE '\\'
+               OR translate(e.description, %(upper)s, %(lower)s) LIKE %(pattern)s ESCAPE '\\')
+          AND (%(category_id)s::int IS NULL OR e.category_id = %(category_id)s)
+          AND (%(date_from)s::date IS NULL
+               OR e.start_datetime >= %(date_from)s::timestamp AT TIME ZONE 'Europe/Istanbul')
+          AND (%(date_to)s::date IS NULL
+               OR e.start_datetime < (%(date_to)s::date + 1)::timestamp AT TIME ZONE 'Europe/Istanbul')
+          AND (%(max_price)s::numeric IS NULL OR tc.price <= %(max_price)s)
           AND now() BETWEEN tc.sales_start AND tc.sales_end
           AND tc.quota - COALESCE(s.sold, 0) > 0
-        GROUP BY e.event_id, e.title, e.start_datetime, v.name, v.district, v.city
+        GROUP BY e.event_id, e.title, e.start_datetime, cat.name, v.name, v.district, v.city
         ORDER BY e.start_datetime
     """
+    params = {
+        "city": city, "district": district,
+        "pattern": _like_pattern(keyword) if keyword else None,
+        "upper": TR_UPPER, "lower": TR_LOWER,
+        "category_id": category_id, "date_from": date_from, "date_to": date_to,
+        "max_price": max_price,
+    }
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(sql, {"city": city, "district": district})
+        cur.execute(sql, params)
         return cur.fetchall()
 
 
