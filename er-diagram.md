@@ -53,10 +53,13 @@ erDiagram
         text bio "nullable"
         varchar contact_email "nullable"
         varchar website "nullable"
-        varchar status "pending | verified | suspended"
+        varchar status "pending | verified | suspended | rejected"
         timestamptz applied_at
         timestamptz verified_at "nullable"
         int verified_by FK "admin, nullable"
+        timestamptz rejected_at "nullable"
+        int rejected_by FK "admin, nullable"
+        varchar rejection_reason "nullable"
     }
     category {
         int category_id PK
@@ -185,14 +188,21 @@ unless stated otherwise.
 | bio           | TEXT         |                         | NULL                                                               |
 | contact_email | VARCHAR(255) |                         | NULL                                                               |
 | website       | VARCHAR(255) |                         | NULL                                                               |
-| status        | VARCHAR(20)  |                         | NOT NULL, DEFAULT 'pending', IN ('pending','verified','suspended') |
+| status        | VARCHAR(20)  |                         | NOT NULL, DEFAULT 'pending', IN ('pending','verified','suspended','rejected') |
 | applied_at    | TIMESTAMPTZ  |                         | NOT NULL, DEFAULT now()                                            |
 | verified_at   | TIMESTAMPTZ  |                         | NULL                                                               |
 | verified_by   | INT          | FK → users(user_id)     | NULL, ON DELETE SET NULL                                           |
+| rejected_at   | TIMESTAMPTZ  |                         | NULL; required while status = 'rejected'                           |
+| rejected_by   | INT          | FK → users(user_id)     | NULL, ON DELETE SET NULL                                           |
+| rejection_reason | VARCHAR(500) |                      | NULL                                                               |
 
 Rules: verifying sets `status = 'verified'`, `verified_at`, `verified_by` **and**
 `users.role = 'organizer'` in one transaction (FR-07). Non-blank `display_name`
 and optional `contact_email` format CHECKs are enforced in SQL.
+
+Status rules (M4): only a pending application can be rejected and only a verified
+organizer can be suspended. A rejected row is kept (who, when, why) and the user cannot
+apply again, but an admin can still approve it later.
 
 ### 3. category — Mehmet Furkan Unutan
 

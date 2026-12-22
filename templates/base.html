@@ -29,7 +29,7 @@
   'user':'Katılımcı','admin':'Yönetici','organizer':'Organizatör',
   'pending':'Beklemede','draft':'Taslak','published':'Yayında','completed':'Tamamlandı',
   'cancelled':'İptal','paid':'Ödendi','refunded':'İade edildi','valid':'Geçerli',
-  'used':'Kullanıldı','suspended':'Askıda','verified':'Onaylı'
+  'used':'Kullanıldı','suspended':'Askıda','verified':'Onaylı','rejected':'Reddedildi'
 } %}
 {% macro nav(endpoint, label) %}
   <a class="btn{% if request.endpoint == endpoint %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>

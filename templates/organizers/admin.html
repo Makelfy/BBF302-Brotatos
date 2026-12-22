@@ -33,8 +33,9 @@
                   <form method="post" action="{{ url_for('organizers.admin_approve_action', organizer_id=app_row.organizer_id) }}">
                     <button type="submit">Onayla</button>
                   </form>
-                  <form method="post" action="{{ url_for('organizers.admin_suspend_action', organizer_id=app_row.organizer_id) }}">
-                    <button type="submit" class="btn-danger">Askıya al</button>
+                  <form method="post" action="{{ url_for('organizers.admin_reject_action', organizer_id=app_row.organizer_id) }}">
+                    <input type="text" name="reason" maxlength="500" placeholder="Ret nedeni (isteğe bağlı)" aria-label="{{ app_row.display_name }} için ret nedeni">
+                    <button type="submit" class="btn-danger">Reddet</button>
                   </form>
                 </div>
               </td>
@@ -51,7 +52,7 @@
     <h2>Organizatör hesapları</h2>
     {% if status_filter is defined %}
     <div class="actions filter-summary" role="group" aria-label="Organizatörleri duruma göre filtrele">
-      {% for key, label in [(none,'Tümü'),('pending','Beklemede'),('verified','Onaylı'),('suspended','Askıda')] %}
+      {% for key, label in [(none,'Tümü'),('pending','Beklemede'),('verified','Onaylı'),('suspended','Askıda'),('rejected','Reddedildi')] %}
         <a class="btn{% if key == status_filter %} btn-dark{% endif %}" {% if key == status_filter %}aria-current="page"{% endif %}
            href="{{ url_for('organizers.admin_queue_page',status=key) }}">{{ label }}</a>
       {% endfor %}
@@ -78,7 +79,9 @@
                 </a>
               </td>
               <td>{{ org.user_full_name }} <span class="muted">({{ org.user_email }})</span></td>
-              <td><span class="badge badge-{{ org.status }}">{{ status_labels.get(org.status, org.status) }}</span></td>
+              <td><span class="badge badge-{{ org.status }}">{{ status_labels.get(org.status, org.status) }}</span>
+                {% if org.rejected_at %}<div class="muted">Ret: {{ org.rejected_at.strftime('%Y-%m-%d') }}{% if org.rejection_reason %} · {{ org.rejection_reason }}{% endif %}</div>{% endif %}
+              </td>
               <td>
                 <div class="actions">
                   {% if org.status != 'verified' %}
@@ -86,7 +89,7 @@
                       <button type="submit">Onayla</button>
                     </form>
                   {% endif %}
-                  {% if org.status != 'suspended' %}
+                  {% if org.status == 'verified' %}
                     <form method="post" action="{{ url_for('organizers.admin_suspend_action', organizer_id=org.organizer_id) }}">
                       <button type="submit" class="btn-danger">Askıya al</button>
                     </form>

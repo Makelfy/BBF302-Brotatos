@@ -31,6 +31,7 @@ from crud.organizer_profile import (
     list_organizer_public_events,
     list_organizers,
     list_pending_applications,
+    reject_organizer,
     suspend_organizer,
     update_organizer_profile,
     withdraw_application,
@@ -39,6 +40,8 @@ from crud.users import authenticate
 from routes._auth import login_required, roles_required
 
 organizers_bp = Blueprint("organizers", __name__)
+
+REJECTION_REASON_MAX_LENGTH = 500
 
 
 def _require_user():
@@ -294,13 +297,13 @@ def withdraw_action():
 
 
 # ---------------------------------------------------------------------------
-# ADMIN (FR-07): Pending queue (oldest first), Approve (transactional), Suspend
+# ADMIN (FR-07): Pending queue (oldest first), Approve (transactional), Reject, Suspend
 # ---------------------------------------------------------------------------
 @organizers_bp.get("/admin/organizers")
 @roles_required("admin")
 def admin_queue_page():
     raw_status = (request.args.get("status") or "").strip().lower()
-    status_filter = raw_status if raw_status in ("pending", "verified", "suspended") else None
+    status_filter = raw_status if raw_status in ("pending", "verified", "suspended", "rejected") else None
 
     pending = list_pending_applications()
     all_profiles = list_organizers(status=status_filter)
@@ -326,11 +329,24 @@ def admin_approve_action(organizer_id: int):
     return redirect(url_for("organizers.admin_queue_page"))
 
 
+@organizers_bp.post("/admin/organizers/<int:organizer_id>/reject")
+@roles_required("admin")
+def admin_reject_action(organizer_id: int):
+    reason = (request.form.get("reason") or "").strip()
+    if len(reason) > REJECTION_REASON_MAX_LENGTH:
+        flash(f"The reason can be at most {REJECTION_REASON_MAX_LENGTH} characters.", "error")
+    elif reject_organizer(organizer_id, admin_id=_require_user()["user_id"], reason=reason):
+        flash(f"Application #{organizer_id} rejected.", "success")
+    else:
+        flash(f"Application #{organizer_id} could not be rejected (not pending or missing).", "error")
+    return redirect(url_for("organizers.admin_queue_page"))
+
+
 @organizers_bp.post("/admin/organizers/<int:organizer_id>/suspend")
 @roles_required("admin")
 def admin_suspend_action(organizer_id: int):
     if suspend_organizer(organizer_id=organizer_id):
         flash(f"Organizer #{organizer_id} suspended.", "success")
     else:
-        flash(f"Organizer #{organizer_id} could not be suspended (already suspended or missing).", "error")
+        flash(f"Organizer #{organizer_id} could not be suspended (only verified organizers can be suspended).", "error")
     return redirect(url_for("organizers.admin_queue_page"))
