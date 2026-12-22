@@ -40,7 +40,7 @@
 
     {% if profile.verified_at %}
       <p class="muted">
-        Onay tarihi · {{ profile.verified_at.strftime('%Y-%m-%d %H:%M') }}
+        Onay tarihi · {{ profile.verified_at.strftime('%d.%m.%Y %H:%M') }}
         {% if profile.verified_by_name %}· Onaylayan {{ profile.verified_by_name }}{% endif %}
       </p>
     {% endif %}
@@ -95,7 +95,7 @@
                 <div class="muted">{{ ev.venue_name }} ({{ ev.venue_district }}, {{ ev.venue_city }})</div>
               </td>
               <td>{{ ev.category_name }}</td>
-              <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td class="muted">{{ ev.start_datetime.strftime('%d.%m.%Y %H:%M') }}</td>
               <td>{{ money(ev.min_price) }}</td>
             </tr>
           {% endfor %}
@@ -132,7 +132,7 @@
                 <div class="muted">{{ ev.venue_name }} ({{ ev.venue_district }}, {{ ev.venue_city }})</div>
               </td>
               <td>{{ ev.category_name }}</td>
-              <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td class="muted">{{ ev.start_datetime.strftime('%d.%m.%Y %H:%M') }}</td>
               <td><span class="badge badge-{{ ev.status }}">{{ status_labels.get(ev.status, ev.status) }}</span></td>
             </tr>
           {% endfor %}

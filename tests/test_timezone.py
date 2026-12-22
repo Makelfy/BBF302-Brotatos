@@ -41,6 +41,6 @@ def test_pages_show_the_time_the_organizer_typed(utc_database, make_user, make_p
     detail = client.get(f"/events/{event_id}").get_data(as_text=True)
     assert start.strftime("%d.%m.%Y · 20:00") in detail and start.strftime("%d.%m.%Y 18:00") in detail
     tickets = client.get(f"/events/{event_id}/tickets").get_data(as_text=True)
-    assert start.strftime("%Y-%m-%d 20:00") in tickets and start.strftime("%Y-%m-%d 18:00") in tickets
+    assert start.strftime("%d.%m.%Y 20:00") in tickets and start.strftime("%d.%m.%Y 18:00") in tickets
     for page in ("/organizer/events", "/organizer/sales"):
-        assert start.strftime("%Y-%m-%d 20:00") in client.get(page).get_data(as_text=True)
+        assert start.strftime("%d.%m.%Y 20:00") in client.get(page).get_data(as_text=True)

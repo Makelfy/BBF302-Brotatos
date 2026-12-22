@@ -30,7 +30,7 @@
                 {% endif %}
                 <div class="muted">{{ fav.category_name }} · {{ fav.venue_name }}, {{ fav.venue_district }}</div>
               </td>
-              <td class="muted">{{ fav.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td class="muted">{{ fav.start_datetime.strftime('%d.%m.%Y %H:%M') }}</td>
               <td>{{ money(fav.min_price) }}</td>
               <td>
                 <form method="post" action="{{ url_for('favorites.note_action', favorite_id=fav.favorite_id) }}" class="actions">{{ csrf_field() }}

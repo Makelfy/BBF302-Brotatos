@@ -40,7 +40,7 @@
                 <div class="muted">{{ ev.venue_name }} ({{ ev.venue_district }}, {{ ev.venue_city }})</div>
               </td>
               <td>{{ ev.category_name }}</td>
-              <td class="muted">{{ ev.start_datetime.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td class="muted">{{ ev.start_datetime.strftime('%d.%m.%Y %H:%M') }}</td>
               <td>{{ money(ev.min_price) }}</td>
               <td>
                 <a href="{{ url_for('organizers.detail_page', organizer_id=ev.organizer_id) }}">

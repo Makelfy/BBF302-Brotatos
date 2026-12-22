@@ -16,7 +16,7 @@ from crud.users import (
     update_profile,
 )
 from routes._auth import current_user, login_required
-from routes._input import length_error
+from routes._input import length_error, phone_error
 
 users_bp = Blueprint("users", __name__)
 
@@ -53,7 +53,7 @@ def register_page():
             return render_template("users/register.html", form=request.form)
 
         error = length_error(("Ad soyad", full_name, 100), ("E-posta", email, 255), ("Telefon", phone, 20))
-        error = error or _password_error(password)
+        error = error or phone_error(phone) or _password_error(password)
         if error:
             flash(error, "error")
             return render_template("users/register.html", form=request.form)
@@ -99,7 +99,7 @@ def edit_profile_action():
         flash("Ad soyad boş olamaz.", "error")
         return redirect(url_for("users.profile_page"))
 
-    error = length_error(("Ad soyad", full_name, 100), ("Telefon", phone, 20))
+    error = length_error(("Ad soyad", full_name, 100), ("Telefon", phone, 20)) or phone_error(phone)
     if error:
         flash(error, "error")
         return render_template("users/profile.html", user=user, form=request.form)

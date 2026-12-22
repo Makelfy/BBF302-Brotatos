@@ -336,7 +336,7 @@ def get_organizer_public_profile(organizer_id: int) -> dict | None:
             ) AS upcoming_event_count,
             COUNT(DISTINCT e.event_id) FILTER (
                 WHERE e.status = 'completed'
-                   OR (e.status = 'published' AND e.end_datetime < now())
+                   OR (e.status = 'published' AND e.start_datetime < now())
             ) AS past_event_count,
             COUNT(t.ticket_id) FILTER (
                 WHERE o.status = 'paid' AND t.status <> 'cancelled'
@@ -374,8 +374,15 @@ def list_organizer_public_events(organizer_id: int) -> list[dict]:
             v.district AS venue_district,
             v.city     AS venue_city,
             c.name     AS category_name,
+            -- lowest price that can still be bought; if there is none, of all categories
             (
-                SELECT MIN(tc.price)
+                SELECT COALESCE(
+                    MIN(tc.price) FILTER (
+                        WHERE tc.sales_end > now()
+                          AND tc.quota > (SELECT COUNT(*) FROM ticket t
+                                          WHERE t.ticket_category_id = tc.ticket_category_id
+                                            AND t.status <> 'cancelled')),
+                    MIN(tc.price))
                 FROM ticket_category tc
                 WHERE tc.event_id = e.event_id
             ) AS min_price

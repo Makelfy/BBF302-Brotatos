@@ -6,6 +6,7 @@ The text limits passed by the routes are the VARCHAR lengths in sql/tables/*.sql
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from decimal import Decimal
 
@@ -19,6 +20,20 @@ def length_error(*fields: tuple[str, str | None, int]) -> str | None:
     for label, value, limit in fields:
         if value and len(value) > limit:
             return f"{label} en fazla {limit} karakter olabilir."
+    return None
+
+
+def phone_error(phone: str | None) -> str | None:
+    """Same format as the constraint users_phone_format."""
+    if phone and not re.fullmatch(r"[+]?[0-9][0-9 ()-]{6,18}", phone):
+        return "Geçerli bir telefon numarası yaz (örnek: +905551234567)."
+    return None
+
+
+def website_error(website: str | None) -> str | None:
+    """Same format as the constraint organizer_profile_website_format."""
+    if website and not re.fullmatch(r"https?://\S+", website, re.IGNORECASE):
+        return "Web sitesi http:// veya https:// ile başlamalı ve boşluk içermemeli."
     return None
 
 

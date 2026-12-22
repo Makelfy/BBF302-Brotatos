@@ -7,8 +7,6 @@ so a user can only change their own favorites.
 """
 from __future__ import annotations
 
-from urllib.parse import urlparse
-
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from crud.event import get_event
@@ -21,18 +19,9 @@ from crud.favorite import (
     update_favorite_note,
 )
 from routes._auth import current_user, login_required
+from routes._redirect import previous_page
 
 favorites_bp = Blueprint("favorites", __name__)
-
-
-def _back(default_endpoint: str, **values):
-    """Redirect to the page the form was posted from, if it is on this site."""
-    target = request.referrer
-    if target:
-        parsed = urlparse(target)
-        if parsed.scheme in ("http", "https") and parsed.netloc == request.host:
-            return redirect(target)
-    return redirect(url_for(default_endpoint, **values))
 
 
 def _event_state(event_id: int) -> str:
@@ -75,13 +64,13 @@ def list_page():
 def add_action(event_id: int):
     if add_favorite(current_user()["user_id"], event_id):
         flash("Etkinlik favorilerine eklendi.", "success")
-        return _back("events.list_page")
+        return redirect(previous_page(url_for("events.list_page")))
     if _event_state(event_id) != "published":
         # Deleted or unpublished (possibly a moment ago): its page would 404.
         flash("Bu etkinlik artık yayında olmadığı için favorilere eklenemez.", "error")
         return redirect(url_for("events.list_page"))
     flash("Etkinlik zaten favorilerinde.", "info")
-    return _back("events.list_page")
+    return redirect(previous_page(url_for("events.list_page")))
 
 
 # ---------------------------------------------------------------------------
@@ -118,5 +107,5 @@ def remove_action(event_id: int):
     else:
         flash("Bu etkinlik favorilerinde değildi.", "info")
     if state == "published":
-        return _back("favorites.list_page")
+        return redirect(previous_page(url_for("favorites.list_page")))
     return redirect(url_for("favorites.list_page"))

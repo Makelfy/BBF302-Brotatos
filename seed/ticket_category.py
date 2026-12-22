@@ -12,7 +12,7 @@ Population plan (Milestone 2, section 7):
   - the remaining ticket count is not stored; it is quota minus sold tickets
 """
 import re
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 # How many categories an event gets: 1, 2, 3 or 4.
 CATEGORY_COUNT_WEIGHTS = [0.15, 0.35, 0.30, 0.20]

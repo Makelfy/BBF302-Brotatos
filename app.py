@@ -72,7 +72,7 @@ NUL_CHECKED_BY_ROUTE = ("categories.create_action", "categories.edit_page",
 
 
 def _bad_request(message: str):
-    return render_template("error.html", code=400, title="Bad Request", message=message), 400
+    return render_template("error.html", code=400, title="Geçersiz istek", message=message), 400
 
 
 @app.before_request
