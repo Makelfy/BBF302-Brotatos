@@ -160,6 +160,7 @@ How the ON DELETE rules carry out the Milestone 1 CRUD notes:
   `is_active = FALSE` is used instead. A user without orders can be deleted, and their
   follows, favorites and organizer profile go with them (CASCADE).
 - **A pending order is deleted together with its tickets.** `ticket.order_id` is CASCADE.
+- **A pending order holds its seats for 15 minutes.** After that it cannot be paid; the order and its tickets become `cancelled` in one transaction, so the seats are free again.
 
 ## Tables
 
