@@ -5,6 +5,7 @@
 {% from "_photo.html" import photo %}
 <p class="breadcrumb">Katılımcı / Etkinlik</p>
 <h1 class="hero-title">{{ 'Biletini seç, şehre karış.' if event.status == 'published' else event.title }}</h1>
+{% if event.status in ('cancelled', 'completed') %}<p role="status"><strong>Bu etkinlik {{ 'iptal edildi' if event.status == 'cancelled' else 'sona erdi' }}.</strong></p>{% endif %}
 <div class="checkout-layout">
   <div>
     <article class="panel event-feature">

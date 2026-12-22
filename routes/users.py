@@ -20,6 +20,14 @@ from routes._input import length_error
 
 users_bp = Blueprint("users", __name__)
 
+PASSWORD_MIN_LENGTH = 8  # new passwords only; also minlength in the forms
+
+
+def _password_error(password: str) -> str | None:
+    if len(password) < PASSWORD_MIN_LENGTH:
+        return f"Şifre en az {PASSWORD_MIN_LENGTH} karakter olmalı."
+    return None
+
 
 # ---------------------------------------------------------------------------
 # CREATE (FR-02): Guest registration
@@ -45,6 +53,7 @@ def register_page():
             return render_template("users/register.html", form=request.form)
 
         error = length_error(("Ad soyad", full_name, 100), ("E-posta", email, 255), ("Telefon", phone, 20))
+        error = error or _password_error(password)
         if error:
             flash(error, "error")
             return render_template("users/register.html", form=request.form)
@@ -121,6 +130,11 @@ def change_password_action():
 
     if new_password != confirm_password:
         flash("Yeni şifreler eşleşmiyor.", "error")
+        return redirect(url_for("users.profile_page"))
+
+    error = _password_error(new_password)
+    if error:
+        flash(error, "error")
         return redirect(url_for("users.profile_page"))
 
     if change_password(user["user_id"], old_password=old_password, new_password=new_password):

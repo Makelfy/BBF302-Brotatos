@@ -373,7 +373,7 @@ checked in, their tickets stay `used` as a record and the order is refunded.
 Still checked only by the application, because they depend on the moment of the action or on
 who does it: ownership and roles, the sales period of a category (`sales_start`–`sales_end`),
 a new event must start in the future, refunds only before the event starts, check-in times,
-and at least one active admin.
+at most 10 tickets per person and event, and at least one active admin.
 
 ## Changes from Milestone 1 (for Milestone 2 §10.2)
 

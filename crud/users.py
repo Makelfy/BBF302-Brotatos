@@ -18,6 +18,10 @@ USER_COLUMNS = "user_id, email, full_name, phone, role, is_active, created_at"
 VALID_ROLES = ("user", "organizer", "admin")
 
 
+# checked when the e-mail is unknown, so the answer takes as long as for a wrong password.
+_UNKNOWN_USER_HASH = generate_password_hash("no such user")
+
+
 class EmailAlreadyExists(Exception):
     """Raised when registering with an e-mail that is already used."""
 
@@ -62,6 +66,7 @@ def authenticate(email: str, password: str) -> dict | None:
         user = cur.fetchone()
 
     if user is None:
+        check_password_hash(_UNKNOWN_USER_HASH, password)
         return None
     password_hash = user.pop("password_hash")
     if not user["is_active"] or not check_password_hash(password_hash, password):

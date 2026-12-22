@@ -35,6 +35,7 @@ from crud.ticket_category import (
     sales_dashboard,
     update_ticket_category,
 )
+from crud.ticket_order import cancel_expired_orders
 from crud.venue import get_venue
 from routes._auth import current_user, roles_required
 from routes._input import date_error, length_error, max_number_error, price_error
@@ -135,6 +136,7 @@ def event_tickets_page(event_id: int):
     event = _load_event_or_404(event_id)
     if event["status"] != "published" and not _can_manage_event(current_user(), event):
         abort(404)
+    cancel_expired_orders()  # so the counts match the event page
     default_form = {
         "sales_start": _format_datetime_input(event["created_at"]),
         "sales_end": _format_datetime_input(event["start_datetime"]),
@@ -196,6 +198,7 @@ def edit_page(event_id: int, ticket_category_id: int):
     if blocked:
         flash(blocked, "error")
         return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
+    cancel_expired_orders()  # their seats do not block a lower quota
     category = next((c for c in list_ticket_categories(event_id)
                      if c["ticket_category_id"] == ticket_category_id), None)
     if category is None:
@@ -251,8 +254,8 @@ def delete_action(event_id: int, ticket_category_id: int):
                               organizer_id=_owner_filter_id(user)):
         flash("Bilet türü silindi.", "success")
     else:
-        flash("Bilet türü silinemedi. Sana ait değil veya bu türden bilet satılmış.",
-              "error")
+        flash("Bilet türü silinemedi. Sana ait değil ya da bu türden sipariş verilmiş "
+              "(iptal edilen ve süresi dolan siparişler de sayılır).", "error")
     return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
 
 
@@ -263,6 +266,7 @@ def delete_action(event_id: int, ticket_category_id: int):
 @roles_required("organizer", "admin")
 def sales_page():
     user = current_user()
+    cancel_expired_orders()  # so 'reserved' only counts orders that can still be paid
     rows = sales_dashboard(organizer_id=_owner_filter_id(user))
 
     # Group the per-category rows by event for the template, keeping the query order.

@@ -17,6 +17,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 
 from crud.venue import (
     VenueAlreadyExists,
+    VenueUsedByOthers,
     create_venue,
     delete_venue,
     get_venue,
@@ -171,6 +172,10 @@ def edit_page(venue_id: int):
         updated = update_venue(venue_id=venue_id, user_id=_owner_filter_id(user), **values)
     except VenueAlreadyExists:
         flash(f"'{values['name']}' adlı mekân bu şehirde zaten var: {values['city']}.", "error")
+        return render_template("venues/form.html", mode="edit", venue=venue, form=request.form)
+    except VenueUsedByOthers:
+        flash("Bu mekânda başka bir organizatörün yaklaşan etkinliği var. "
+              "Değişiklik için bir yöneticiye başvur.", "error")
         return render_template("venues/form.html", mode="edit", venue=venue, form=request.form)
     except psycopg.errors.CheckViolation:
         flash("Mekân bilgileri geçersiz. Alanları kontrol edip tekrar dene.", "error")

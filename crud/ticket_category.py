@@ -31,7 +31,7 @@ paid orders (refunds and event cancellations cancel the tickets). The same
 definition is used by buy_tickets, the event page and Q-08, so every page shows
 the same remaining count.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from psycopg import errors
@@ -98,6 +98,8 @@ def create_ticket_category(event_id: int, organizer_id: int | None, name: str,
         with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
             event = _lock_event(cur, event_id, organizer_id)
             if event is None or sales_end > event["start_datetime"]:
+                return None
+            if sales_end <= datetime.now(timezone.utc):  # nobody could ever buy it
                 return None
             if event["total_quota"] + quota > event["capacity"]:
                 return None
@@ -191,17 +193,25 @@ def update_ticket_category(ticket_category_id: int, organizer_id: int | None, na
 def delete_ticket_category(ticket_category_id: int, organizer_id: int | None) -> bool:
     """Delete a category of an own event only if no ticket was ever sold from it
     (NOT EXISTS check, backed by ON DELETE RESTRICT on ticket.ticket_category_id).
-    An organizer needs a verified profile."""
+    An organizer needs a verified profile. The event is locked first, as in
+    buy_tickets, so a purchase cannot use the category while it is deleted."""
     sql = f"""
         DELETE FROM ticket_category tc
         USING event e
         WHERE tc.ticket_category_id = %(id)s
           AND e.event_id = tc.event_id
+          AND e.status IN ('draft', 'published')
           AND {VERIFIED_OWNER_FILTER}
           AND NOT EXISTS (SELECT 1 FROM ticket t WHERE t.ticket_category_id = tc.ticket_category_id)
         RETURNING tc.ticket_category_id
     """
     with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""
+            SELECT 1 FROM event e
+            JOIN ticket_category tc ON tc.event_id = e.event_id
+            WHERE tc.ticket_category_id = %(id)s
+            FOR UPDATE OF e
+        """, {"id": ticket_category_id})
         cur.execute(sql, {"id": ticket_category_id, "organizer_id": organizer_id})
         return cur.fetchone() is not None
 
