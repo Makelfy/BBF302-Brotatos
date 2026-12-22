@@ -1,10 +1,15 @@
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import psycopg
 from dotenv import load_dotenv
+from psycopg.types.datetime import TimestamptzLoader
 
 load_dotenv()
+
+# Turkey uses UTC+3 all year.
+ISTANBUL = timezone(timedelta(hours=3))
 
 TABLES_DIR = Path(__file__).resolve().parent / "sql" / "tables"
 
@@ -31,9 +36,23 @@ def get_database_url() -> str:
     return url
 
 
+class IstanbulTimestampLoader(TimestamptzLoader):
+    """Return every TIMESTAMPTZ value in Istanbul time.
+
+    PostgreSQL stores the exact moment; psycopg returns it in the time zone of the
+    database session. That is GMT on Neon (and its connection pooler ignores a time
+    zone sent by the client), so pages showed times 3 hours early. Converting here
+    fixes every page at once and gives the same result on every database."""
+
+    def load(self, data) -> datetime:
+        return super().load(data).astimezone(ISTANBUL)
+
+
 def get_connection() -> psycopg.Connection:
-    """Open a new psycopg3 connection using DATABASE_URL."""
-    return psycopg.connect(get_database_url(), connect_timeout=10)
+    """Open a new psycopg3 connection using DATABASE_URL (times come back in Istanbul time)."""
+    conn = psycopg.connect(get_database_url(), connect_timeout=10)
+    conn.adapters.register_loader("timestamptz", IstanbulTimestampLoader)
+    return conn
 
 
 def init_db(strict: bool = False) -> tuple[list[str], list[str]]:
