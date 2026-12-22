@@ -179,8 +179,10 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
         if start_datetime != current["start_datetime"]:
             _check_new_start(start_datetime)
 
+        # Edits at the same venue wait for each other here (as in publish_event), so an
+        # overlap raises ExclusionViolation instead of a deadlock.
         cur.execute(
-            "SELECT capacity FROM venue WHERE venue_id = %(venue_id)s FOR SHARE",
+            "SELECT capacity FROM venue WHERE venue_id = %(venue_id)s FOR NO KEY UPDATE",
             {"venue_id": venue_id},
         )
         venue = cur.fetchone()

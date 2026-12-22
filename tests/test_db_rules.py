@@ -181,6 +181,31 @@ def test_two_overlapping_events_published_at_the_same_time(org, make_event):  # 
     assert sorted(results) == ["True", "refused"]
 
 
+def test_two_events_moved_to_the_same_time_and_venue(org, make_event):  # noqa: F811
+    first, venue_id = make_event(org, start_in=timedelta(days=30))
+    second, _ = make_event(org, start_in=timedelta(days=40))
+    category_id = run_sql("SELECT category_id FROM event WHERE event_id = %(e)s", {"e": first})[0][0]
+    for i in range(15):  # without the venue lock some rounds end in a deadlock
+        start = datetime.now(timezone.utc) + timedelta(days=100 + i)
+        results: list[str] = []
+        barrier = threading.Barrier(2)
+
+        def move(event_id: int) -> None:
+            barrier.wait()
+            try:
+                results.append(str(events.update_event(event_id, org, venue_id, category_id, "Test", None,
+                                                       start, start + timedelta(hours=1))))
+            except events.EventUpdateError:
+                results.append("refused")
+
+        threads = [threading.Thread(target=move, args=(e,)) for e in (first, second)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(20)
+        assert sorted(results) == ["True", "refused"]
+
+
 def test_event_is_completed_only_after_its_end(sale):
     refused("event_completed_after_end", SET_EVENT, sale | {"s": "completed"})
 
