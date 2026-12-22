@@ -186,6 +186,20 @@ def get_order(order_id: int, user_id: int) -> dict | None:
 
 # ---------------------------------------------------------------- u ----------
 
+def _lock_event_of_order(cur, order_id: int) -> None:
+    """share-lock the order's event and its organizer profile until the transaction ends.
+    pay and refund call this first, so an event cancellation (or a suspension) either
+    waits for them or is already finished when they read the event's status."""
+    cur.execute("""
+        SELECT 1 FROM event e
+        JOIN organizer_profile op ON op.organizer_id = e.organizer_id
+        WHERE e.event_id IN (SELECT tc.event_id FROM ticket t
+                             JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+                             WHERE t.order_id = %(order_id)s)
+        FOR SHARE OF e, op
+    """, {"order_id": order_id})
+
+
 def pay_order(order_id: int, user_id: int, payment_method: str) -> bool:
     """mark a pending order as paid (simulated payment)."""
     sql = f"""
@@ -196,6 +210,7 @@ def pay_order(order_id: int, user_id: int, payment_method: str) -> bool:
         RETURNING o.order_id
     """
     with get_connection() as conn, conn.cursor() as cur:
+        _lock_event_of_order(cur, order_id)
         cur.execute(sql, {"order_id": order_id, "user_id": user_id, "payment_method": payment_method})
         return cur.fetchone() is not None
 
@@ -203,6 +218,7 @@ def pay_order(order_id: int, user_id: int, payment_method: str) -> bool:
 def refund_order(order_id: int, user_id: int) -> bool:
     """refund a paid order and cancel its tickets in one transaction."""
     with get_connection() as conn, conn.cursor() as cur:
+        _lock_event_of_order(cur, order_id)
         # lock the tickets so none is checked in during the refund.
         cur.execute("SELECT ticket_id FROM ticket WHERE order_id = %(order_id)s FOR UPDATE",
                     {"order_id": order_id})
@@ -221,20 +237,22 @@ def refund_order(order_id: int, user_id: int) -> bool:
         return True
 
 
-def rename_ticket(ticket_id: int, user_id: int, attendee_name: str) -> bool:
-    """change the attendee name on a valid ticket of the user."""
+def rename_ticket(order_id: int, ticket_id: int, user_id: int, attendee_name: str) -> bool:
+    """change the attendee name on a valid ticket of this order of the user."""
     sql = """
         UPDATE ticket t
         SET user_name = trim(%(name)s)
         FROM ticket_order o
         WHERE t.ticket_id = %(ticket_id)s
+          AND t.order_id = %(order_id)s
           AND o.order_id = t.order_id
           AND o.user_id = %(user_id)s
           AND t.status = 'valid'
         RETURNING t.ticket_id
     """
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(sql, {"ticket_id": ticket_id, "user_id": user_id, "name": attendee_name})
+        cur.execute(sql, {"order_id": order_id, "ticket_id": ticket_id, "user_id": user_id,
+                          "name": attendee_name})
         return cur.fetchone() is not None
 
 
