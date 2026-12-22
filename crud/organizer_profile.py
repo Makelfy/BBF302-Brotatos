@@ -129,6 +129,12 @@ def approve_organizer(organizer_id: int, admin_id: int) -> bool:
     A rejected application can also be approved later; its rejected_* columns
     are kept as history. Returns True if the profile was verified."""
     with get_connection() as conn, conn.cursor() as cur:
+        # Same lock order as crud/admin_users.change_role (users, then profile),
+        # so approving and demoting the same person cannot deadlock.
+        cur.execute(
+            "SELECT 1 FROM users WHERE user_id = %(organizer_id)s FOR UPDATE",
+            {"organizer_id": organizer_id},
+        )
         cur.execute(
             """
             UPDATE organizer_profile
@@ -192,8 +198,10 @@ def reject_organizer(organizer_id: int, admin_id: int, reason: str | None = None
 
 
 def suspend_organizer(organizer_id: int) -> bool:
-    """Admin action (FR-07). Suspend a verified organizer (a pending application is
-    rejected instead).
+    """Admin action (FR-07). Suspend a verified organizer. users.role stays
+    'organizer', so every write path checks the profile status as well: the
+    organizer's events cannot be edited, published or deleted by them and their
+    tickets are not sold until an admin approves the profile again.
     Returns True if updated."""
     sql = """
         UPDATE organizer_profile

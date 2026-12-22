@@ -23,7 +23,7 @@ from db import get_connection
 EVENT_COLUMNS = """
     e.event_id, e.title, e.description, e.start_datetime, e.end_datetime,
     e.status, e.created_at,
-    e.organizer_id, op.display_name AS organizer_name,
+    e.organizer_id, op.display_name AS organizer_name, op.status AS organizer_status,
     e.venue_id,     v.name          AS venue_name, v.district AS venue_district, v.city AS venue_city,
     e.category_id,  c.name          AS category_name
 """
@@ -35,6 +35,14 @@ EVENT_JOINS = """
 """
 # Added to WHERE clauses: an organizer only matches their own events, an admin (None) matches all.
 OWNER_FILTER = "(%(organizer_id)s::int IS NULL OR e.organizer_id = %(organizer_id)s)"
+# The event's organizer has a verified profile (not suspended, FR-07).
+ORGANIZER_VERIFIED = """
+    EXISTS (SELECT 1 FROM organizer_profile vop
+            WHERE vop.organizer_id = e.organizer_id AND vop.status = 'verified')
+"""
+# Edit / delete: a suspended organizer keeps users.role = 'organizer', so the profile
+# is checked too. An admin (None) can still act on the event.
+VERIFIED_OWNER_FILTER = f"(%(organizer_id)s::int IS NULL OR (e.organizer_id = %(organizer_id)s AND {ORGANIZER_VERIFIED}))"
 
 
 class EventUpdateError(Exception):
@@ -83,16 +91,19 @@ def list_events(
     organizer_id: int | None,
     status: str | None = None,
     upcoming_only: bool = False,
+    verified_only: bool = False,
 ) -> list[dict]:
     """'List my events': the organizer's events (all events for an admin) with
     venue and category, optionally filtered by status and upcoming/ongoing only,
-    ordered by start time."""
+    ordered by start time. verified_only hides events of organizers who are not
+    verified (used by the public list)."""
     sql = f"""
         SELECT {EVENT_COLUMNS}
         {EVENT_JOINS}
         WHERE {OWNER_FILTER}
           AND (%(status)s::varchar IS NULL OR e.status = %(status)s)
           AND (NOT %(upcoming_only)s OR e.end_datetime >= now())
+          AND (NOT %(verified_only)s OR op.status = 'verified')
         ORDER BY e.start_datetime
     """
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
@@ -102,6 +113,7 @@ def list_events(
                 "organizer_id": organizer_id,
                 "status": status,
                 "upcoming_only": upcoming_only,
+                "verified_only": verified_only,
             },
         )
         return cur.fetchall()
@@ -119,7 +131,8 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
       - the chosen venue's capacity is at least the event's total ticket quota,
       - the new start_datetime is not earlier than any ticket category's sales_end.
 
-    Completed and cancelled events cannot be edited (returns False).
+    Completed and cancelled events cannot be edited, and a suspended organizer
+    cannot edit their events (returns False).
     Raises EventUpdateError if a cross-table venue/ticket rule would be violated.
     """
     params = {
@@ -135,7 +148,7 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
             SELECT e.event_id
             FROM event e
             WHERE e.event_id = %(event_id)s
-              AND {OWNER_FILTER}
+              AND {VERIFIED_OWNER_FILTER}
               AND e.status IN ('draft', 'published')
             FOR UPDATE
             """,
@@ -192,11 +205,13 @@ def update_event(event_id: int, organizer_id: int | None, venue_id: int, categor
 
 
 def publish_event(event_id: int, organizer_id: int | None) -> bool:
-    """'draft' -> 'published', only for an event that has not started yet."""
+    """'draft' -> 'published', only for an event that has not started yet and
+    whose organizer is verified (also when an admin publishes it)."""
     sql = f"""
         UPDATE event e SET status = 'published'
         WHERE e.event_id = %(event_id)s
           AND {OWNER_FILTER}
+          AND {ORGANIZER_VERIFIED}
           AND e.status = 'draft'
           AND e.start_datetime > now()
         RETURNING e.event_id
@@ -208,7 +223,8 @@ def publish_event(event_id: int, organizer_id: int | None) -> bool:
 
 def cancel_event(event_id: int, organizer_id: int | None) -> bool:
     """Cancel an upcoming event. The row is updated, not deleted, so its
-    ticket history is kept."""
+    ticket history is kept. A suspended organizer may still cancel: it only
+    refunds buyers."""
     sql = f"""
         UPDATE event e SET status = 'cancelled'
         WHERE e.event_id = %(event_id)s
@@ -245,11 +261,12 @@ def complete_ended_events() -> int:
 def delete_event(event_id: int, organizer_id: int | None) -> bool:
     """Delete an event only if no ticket has been sold for it (NOT EXISTS check).
     Its ticket categories are removed by ON DELETE CASCADE.
-    Returns False if the event does not exist, is not owned, or has tickets."""
+    Returns False if the event does not exist, is not owned (or the organizer is
+    not verified), or has tickets."""
     sql = f"""
         DELETE FROM event e
         WHERE e.event_id = %(event_id)s
-          AND {OWNER_FILTER}
+          AND {VERIFIED_OWNER_FILTER}
           AND NOT EXISTS (
               SELECT 1
               FROM ticket t
@@ -351,6 +368,7 @@ def personalized_feed(user_id: int, limit: int = 25) -> list[dict]:
             LEFT JOIN event_favorites ef      ON ef.event_id     = e.event_id
             WHERE e.status = 'published'
               AND e.start_datetime > now()
+              AND op.status = 'verified'
               AND e.organizer_id <> %(user_id)s
               AND NOT EXISTS (
                   SELECT 1
@@ -447,6 +465,7 @@ def related_events_by_copurchase(
         JOIN venue v              ON v.venue_id      = e.venue_id
         JOIN category c           ON c.category_id   = e.category_id
         WHERE b1.event_id = %(event_id)s
+          AND op.status = 'verified'
           AND e.status = 'published'
           AND e.start_datetime > now()
           AND EXISTS (

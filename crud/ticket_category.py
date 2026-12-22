@@ -116,14 +116,18 @@ def create_ticket_category(event_id: int, organizer_id: int | None, name: str,
 def list_ticket_categories(event_id: int) -> list[dict]:
     """Ticket categories of an event for the event page: price, quota, sales
     period, taken and remaining tickets (remaining = quota - taken, not stored),
-    and whether the category is on sale right now. Cheapest first."""
+    and whether the category is on sale right now (never while the organizer is
+    not verified, as in buy_tickets). Cheapest first."""
     sql = f"""
         SELECT tc.ticket_category_id, tc.event_id, tc.name, tc.price, tc.quota,
                tc.sales_start, tc.sales_end,
                {TAKEN_COUNT} AS sold,
                tc.quota - {TAKEN_COUNT} AS remaining,
-               (now() BETWEEN tc.sales_start AND tc.sales_end) AS on_sale
+               (now() BETWEEN tc.sales_start AND tc.sales_end
+                AND op.status = 'verified') AS on_sale
         FROM ticket_category tc
+        JOIN event e              ON e.event_id = tc.event_id
+        JOIN organizer_profile op ON op.organizer_id = e.organizer_id
         WHERE tc.event_id = %(event_id)s
         ORDER BY tc.price, tc.name
     """

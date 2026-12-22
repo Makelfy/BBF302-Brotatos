@@ -202,7 +202,11 @@ and optional `contact_email` format CHECKs are enforced in SQL.
 
 Status rules (M4): only a pending application can be rejected and only a verified
 organizer can be suspended. A rejected row is kept (who, when, why) and the user cannot
-apply again, but an admin can still approve it later.
+apply again, but an admin can still approve it later. Demoting an organizer to `user`
+suspends the profile in the same transaction. While a profile is not verified, its
+events cannot be edited, published or deleted by the organizer and their tickets are
+not sold; the organizer can still cancel events (buyers are refunded) and check in
+tickets at the door.
 
 ### 3. category — Mehmet Furkan Unutan
 

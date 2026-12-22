@@ -346,7 +346,7 @@ def admin_reject_action(organizer_id: int):
 @roles_required("admin")
 def admin_suspend_action(organizer_id: int):
     if suspend_organizer(organizer_id=organizer_id):
-        flash(f"Organizer #{organizer_id} suspended.", "success")
+        flash(f"Organizer #{organizer_id} suspended. Ticket sales for their events are paused.", "success")
     else:
         flash(f"Organizer #{organizer_id} could not be suspended (only verified organizers can be suspended).", "error")
     return redirect(url_for("organizers.admin_queue_page"))
