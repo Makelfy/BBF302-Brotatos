@@ -5,8 +5,9 @@
   <div class="card">
     <h1 style="margin: 0 0 0.25rem 0;">{{ "Sales Dashboard (All Events)" if is_admin else "My Sales Dashboard" }}</h1>
     <p class="muted" style="margin: 0;">
-      Q-06 (FR-12): tickets sold, remaining, revenue and check-in rate per ticket category.
-      Only non-cancelled tickets of paid orders count as sales.
+      Q-06 (FR-12): tickets sold, reserved, remaining, revenue and check-in rate per ticket category.
+      Sold = tickets of paid orders; reserved = tickets of orders not paid yet. Both hold seats,
+      so remaining = quota − sold − reserved (the same number buyers see on the event page).
     </p>
 
     <div class="actions" style="margin-top: 1rem;">
@@ -39,6 +40,7 @@
             <th>Ticket type</th>
             <th>Price</th>
             <th>Sold</th>
+            <th>Reserved (unpaid)</th>
             <th>Remaining</th>
             <th>Revenue</th>
             <th>Check-in</th>
@@ -50,6 +52,7 @@
               <td>{{ c.ticket_category }}</td>
               <td>{{ c.price }} TL</td>
               <td>{{ c.sold }} / {{ c.quota }}</td>
+              <td>{{ c.reserved }}</td>
               <td>{{ c.remaining }}</td>
               <td>{{ c.revenue }} TL</td>
               <td class="muted">{{ c.checkin_pct ~ '%' if c.checkin_pct is not none else '—' }}</td>

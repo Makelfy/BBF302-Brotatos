@@ -10,7 +10,11 @@
           Places where events take place (FR-11). A venue used by an event cannot be deleted.
         </p>
       </div>
-      <a href="{{ url_for('venues.create_page') }}" class="btn">+ New Venue</a>
+      {% if can_add %}
+        <a href="{{ url_for('venues.create_page') }}" class="btn">+ New Venue</a>
+      {% else %}
+        <span class="muted">Your organizer profile is not verified, so you cannot add venues.</span>
+      {% endif %}
     </div>
 
     <form method="get" action="{{ url_for('venues.list_page') }}" class="actions" style="margin-top: 1rem;">

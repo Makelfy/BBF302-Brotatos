@@ -17,6 +17,7 @@ Access:
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 import psycopg
@@ -34,6 +35,7 @@ from crud.ticket_category import (
 )
 from crud.venue import get_venue
 from routes._auth import current_user, roles_required
+from routes.venues import is_verified_actor
 from routes.events import ISTANBUL, _can_manage_event, _format_datetime_input, _parse_local_datetime
 
 tickets_bp = Blueprint("tickets", __name__)
@@ -42,8 +44,21 @@ EDITABLE_STATUSES = ("draft", "published")
 REJECTED_MESSAGE = (
     "Ticket category was not saved. Check that: sales end before the event starts, "
     "the event's total quota stays within the venue capacity, the quota is not lower "
-    "than the tickets already sold, and the event is a draft or published event you own."
+    "than the tickets already taken, and the event is an upcoming draft or published "
+    "event you own."
 )
+NOT_VERIFIED_MESSAGE = ("Your organizer profile is not verified (pending or suspended), "
+                        "so you cannot add, edit or delete ticket categories.")
+STARTED_MESSAGE = "This event has already started, so its ticket categories can no longer be changed."
+
+
+def _change_blocked(user: dict, event: dict) -> str | None:
+    """Why ticket categories of this event cannot be changed now (None = allowed)."""
+    if not is_verified_actor(user):
+        return NOT_VERIFIED_MESSAGE
+    if event["start_datetime"] <= datetime.now(timezone.utc):
+        return STARTED_MESSAGE
+    return None
 
 
 def _owner_filter_id(user: dict) -> int | None:
@@ -87,14 +102,16 @@ def _render_event_tickets(event: dict, form: dict, edit_category: dict | None = 
     categories = list_ticket_categories(event["event_id"])
     venue = get_venue(event["venue_id"])
     total_quota = sum(c["quota"] for c in categories)
+    can_manage = _can_manage_event(user, event)
     return render_template(
         "tickets/event_tickets.html",
         event=event,
         categories=categories,
         venue=venue,
         total_quota=total_quota,
-        can_manage=_can_manage_event(user, event),
-        is_editable=event["status"] in EDITABLE_STATUSES,
+        can_manage=can_manage,
+        is_editable=(can_manage and event["status"] in EDITABLE_STATUSES
+                     and _change_blocked(user, event) is None),
         form=form,
         edit_category=edit_category,
     )
@@ -125,6 +142,10 @@ def create_action(event_id: int):
     event = _load_event_or_404(event_id)
     if not _can_manage_event(user, event):
         abort(403)
+    blocked = _change_blocked(user, event)
+    if blocked:
+        flash(blocked, "error")
+        return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
 
     values, error = _read_form()
     if error:
@@ -161,6 +182,10 @@ def edit_page(event_id: int, ticket_category_id: int):
     event = _load_event_or_404(event_id)
     if not _can_manage_event(user, event):
         abort(403)
+    blocked = _change_blocked(user, event)
+    if blocked:
+        flash(blocked, "error")
+        return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
     category = next((c for c in list_ticket_categories(event_id)
                      if c["ticket_category_id"] == ticket_category_id), None)
     if category is None:
@@ -209,6 +234,9 @@ def edit_page(event_id: int, ticket_category_id: int):
 @roles_required("organizer", "admin")
 def delete_action(event_id: int, ticket_category_id: int):
     user = current_user()
+    if not is_verified_actor(user):
+        flash(NOT_VERIFIED_MESSAGE, "error")
+        return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
     if delete_ticket_category(ticket_category_id=ticket_category_id,
                               organizer_id=_owner_filter_id(user)):
         flash("Ticket category deleted.", "success")
