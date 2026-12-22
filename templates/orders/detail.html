@@ -75,13 +75,18 @@
       <tbody>
         {% for t in order.tickets %}
           <tr>
-            <td><code>{{ t.ticket_code }}</code> <button type="button" class="btn" data-copy="{{ t.ticket_code }}"><img class="icon" src="{{ url_for('static',filename='img/copy.svg') }}" alt="">Kopyala</button></td>
+            {# The code opens the door, so it is not on the page before the payment. #}
+            {% if order.status == 'pending' %}
+              <td class="muted">Ödemeden sonra görünür</td>
+            {% else %}
+              <td><code>{{ t.ticket_code }}</code> <button type="button" class="btn" data-copy="{{ t.ticket_code }}"><img class="icon" src="{{ url_for('static',filename='img/copy.svg') }}" alt="">Kopyala</button></td>
+            {% endif %}
             <td>{{ t.category_name }}</td>
             <td>{{ money(t.price_paid) }}</td>
             <td>
               {% if t.status == 'valid' %}
                 <form method="post" action="{{ url_for('orders.rename_ticket_action', order_id=order.order_id, ticket_id=t.ticket_id) }}" class="actions" style="margin: 0;">{{ csrf_field() }}
-                  <input type="text" name="attendee_name" aria-label="{{ t.category_name }} bileti {{ t.ticket_code }} için katılımcı adı" value="{{ t.user_name }}" maxlength="100" required />
+                  <input type="text" name="attendee_name" aria-label="{{ t.category_name }} bileti {{ loop.index if order.status == 'pending' else t.ticket_code }} için katılımcı adı" value="{{ t.user_name }}" maxlength="100" required />
                   <button type="submit" class="btn-secondary">Kaydet</button>
                 </form>
               {% else %}

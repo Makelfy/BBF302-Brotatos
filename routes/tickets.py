@@ -1,5 +1,5 @@
 """Flask Blueprint for `ticket_category` CRUD (FR-10), the organizer sales
-dashboard Q-06 (FR-12) and the attendee list / door check-in Q-04 (FR-09),
+dashboard Q-06 and daily sales (FR-12) and the attendee list / door check-in Q-04 (FR-09),
 with role checks (NFR-02).
 
 Responsible member: Nagehan Raziye Dinç.
@@ -13,6 +13,7 @@ Access:
   - everyone can see the ticket categories of a published event;
   - the event's organizer (or an admin) can add, edit and delete them;
   - /organizer/sales shows the organizer's own events (all events for an admin);
+  - /events/<id>/sales (daily sales) is for the event's organizer or an admin;
   - /events/<id>/attendees (list + check-in) is for the event's organizer or an admin.
 """
 from __future__ import annotations
@@ -28,6 +29,7 @@ from crud.event import get_event
 from crud.ticket_category import (
     TicketCategoryNameExists,
     create_ticket_category,
+    daily_sales,
     delete_ticket_category,
     list_ticket_categories,
     sales_dashboard,
@@ -294,6 +296,25 @@ def sales_page():
         totals=totals,
         is_admin=(user["role"] == "admin"),
     )
+
+
+# ---------------------------------------------------------------------------
+# Daily sales of one event (FR-12)
+# ---------------------------------------------------------------------------
+@tickets_bp.get("/events/<int:event_id>/sales")
+@roles_required("organizer", "admin")
+def daily_sales_page(event_id: int):
+    user = current_user()
+    event = _load_event_or_404(event_id)
+    if not _can_manage_event(user, event):
+        abort(403)
+    days = daily_sales(event_id, organizer_id=_owner_filter_id(user))
+    totals = {
+        "orders": sum(d["orders"] for d in days),
+        "sold": sum(d["sold"] for d in days),
+        "revenue": sum((d["revenue"] for d in days), Decimal("0")),
+    }
+    return render_template("tickets/daily_sales.html", event=event, days=days, totals=totals)
 
 
 # ---------------------------------------------------------------------------

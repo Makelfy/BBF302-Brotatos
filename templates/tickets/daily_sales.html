@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Günlük satışlar · {{ event.title }} · yerel.{% endblock %}
+
+{% block content %}
+<p class="breadcrumb">Bilet yönetimi</p>
+  <div class="card workspace-card">
+    <h1 style="margin: 0 0 0.35rem 0;">Günlük satışlar · {{ event.title }}</h1>
+    <span class="badge badge-{{ event.status }}">{{ status_labels.get(event.status, event.status) }}</span>
+    <span class="muted" style="margin-left: 0.5rem;">{{ event.start_datetime.strftime('%Y-%m-%d %H:%M') }}</span>
+    <p class="muted">
+      Yalnızca ödenmiş siparişler sayılır; iade edilen ve henüz ödenmemiş siparişler dahil değildir.
+      Günler ödeme tarihine göredir (İstanbul saati).
+    </p>
+
+    {% if days %}
+      <table style="margin-top: 1rem;">
+        <caption class="muted" style="text-align: left; padding-bottom: 0.5rem;">Güne göre satılan bilet ve gelir</caption>
+        <thead>
+          <tr>
+            <th scope="col">Gün</th>
+            <th scope="col">Sipariş</th>
+            <th scope="col">Satılan bilet</th>
+            <th scope="col">Gelir</th>
+            <th scope="col">Toplam bilet (o güne kadar)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in days %}
+            <tr>
+              <th scope="row">{{ d.day.strftime('%Y-%m-%d') }}</th>
+              <td>{{ d.orders }}</td>
+              <td>{{ d.sold }}</td>
+              <td>{{ money(d.revenue) }}</td>
+              <td>{{ d.running_sold }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          {# yerel.js labels only the tbody cells for the phone layout, so the labels are written here. #}
+          <tr>
+            <th scope="row">Toplam</th>
+            <td data-label="Sipariş"><strong>{{ totals.orders }}</strong></td>
+            <td data-label="Satılan bilet"><strong>{{ totals.sold }}</strong></td>
+            <td data-label="Gelir"><strong>{{ money(totals.revenue) }}</strong></td>
+            <td data-label="Toplam bilet (o güne kadar)"><strong>{{ totals.sold }}</strong></td>
+          </tr>
+        </tfoot>
+      </table>
+    {% else %}
+      <p class="muted" style="margin-top: 1rem;">Bu etkinlik için henüz ödenmiş bilet yok.</p>
+    {% endif %}
+
+    <p style="margin-top: 1rem;">
+      <a href="{{ url_for('tickets.sales_page') }}">← Satışlar</a>
+      · <a href="{{ url_for('tickets.event_tickets_page', event_id=event.event_id) }}">Bilet türleri</a>
+      · <a href="{{ url_for('tickets.attendees_page', event_id=event.event_id) }}">Katılımcılar ve giriş</a>
+    </p>
+  </div>
+{% endblock %}
