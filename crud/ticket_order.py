@@ -18,6 +18,8 @@ from psycopg.rows import dict_row
 from db import get_connection
 
 MAX_TICKETS_PER_ORDER = 10
+# one person cannot hold more seats of an event than this, over all their orders.
+MAX_TICKETS_PER_EVENT = 10
 PAYMENT_METHODS = ("credit_card", "debit_card", "wallet")
 
 # an unpaid order keeps its seats for this long.
@@ -106,6 +108,19 @@ def buy_tickets(user_id: int, event_id: int, quantities: dict[int, int]) -> int:
         if event["organizer_status"] != "verified":
             raise PurchaseError("Bu etkinliğin bilet satışı durduruldu (organizatör onaylı değil).")
 
+        # the event is locked, so two orders of the same user cannot pass this check together.
+        cur.execute("""
+            SELECT count(*) AS held
+            FROM ticket_order o
+            JOIN ticket t           ON t.order_id = o.order_id
+            JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+            WHERE o.user_id = %(user_id)s AND tc.event_id = %(event_id)s AND t.status <> 'cancelled'
+        """, {"user_id": user_id, "event_id": event_id})
+        held = cur.fetchone()["held"]
+        if held + total > MAX_TICKETS_PER_EVENT:
+            raise PurchaseError(f"Bir etkinlik için en fazla {MAX_TICKETS_PER_EVENT} bilet alabilirsin. "
+                                f"Şu anda {held} biletin var.")
+
         # chosen categories of this event only (one order = one event).
         cur.execute(f"""
             SELECT tc.ticket_category_id, tc.name, tc.price, tc.quota,
@@ -184,21 +199,20 @@ def get_order(order_id: int, user_id: int) -> dict | None:
         return order
 
 
+def has_order_for_event(user_id: int, event_id: int) -> bool:
+    """did the user ever order a ticket for this event (whatever became of it)?"""
+    sql = """
+        SELECT EXISTS (SELECT 1 FROM ticket_order o
+                       JOIN ticket t           ON t.order_id = o.order_id
+                       JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
+                       WHERE o.user_id = %(user_id)s AND tc.event_id = %(event_id)s)
+    """
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(sql, {"user_id": user_id, "event_id": event_id})
+        return cur.fetchone()[0]
+
+
 # ---------------------------------------------------------------- u ----------
-
-def _lock_event_of_order(cur, order_id: int) -> None:
-    """share-lock the order's event and its organizer profile until the transaction ends.
-    pay and refund call this first, so an event cancellation (or a suspension) either
-    waits for them or is already finished when they read the event's status."""
-    cur.execute("""
-        SELECT 1 FROM event e
-        JOIN organizer_profile op ON op.organizer_id = e.organizer_id
-        WHERE e.event_id IN (SELECT tc.event_id FROM ticket t
-                             JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
-                             WHERE t.order_id = %(order_id)s)
-        FOR SHARE OF e, op
-    """, {"order_id": order_id})
-
 
 def pay_order(order_id: int, user_id: int, payment_method: str) -> bool:
     """mark a pending order as paid (simulated payment)."""
@@ -210,7 +224,6 @@ def pay_order(order_id: int, user_id: int, payment_method: str) -> bool:
         RETURNING o.order_id
     """
     with get_connection() as conn, conn.cursor() as cur:
-        _lock_event_of_order(cur, order_id)
         cur.execute(sql, {"order_id": order_id, "user_id": user_id, "payment_method": payment_method})
         return cur.fetchone() is not None
 
@@ -218,7 +231,13 @@ def pay_order(order_id: int, user_id: int, payment_method: str) -> bool:
 def refund_order(order_id: int, user_id: int) -> bool:
     """refund a paid order and cancel its tickets in one transaction."""
     with get_connection() as conn, conn.cursor() as cur:
-        _lock_event_of_order(cur, order_id)
+        # lock the order first and then its tickets, the same order as cancel_orders_of_event
+        # (the other way round the two could deadlock).
+        cur.execute("""SELECT 1 FROM ticket_order
+                       WHERE order_id = %(order_id)s AND user_id = %(user_id)s FOR UPDATE""",
+                    {"order_id": order_id, "user_id": user_id})
+        if cur.fetchone() is None:
+            return False
         # lock the tickets so none is checked in during the refund.
         cur.execute("SELECT ticket_id FROM ticket WHERE order_id = %(order_id)s FOR UPDATE",
                     {"order_id": order_id})
@@ -284,13 +303,15 @@ def cancel_orders_of_event(cur, event_id: int) -> None:
         JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
         WHERE tc.event_id = %(event_id)s
     """
-    cur.execute(f"""
-        UPDATE ticket_order SET status = 'refunded', refunded_at = now()
-        WHERE status = 'paid' AND order_id IN ({event_orders})
-    """, {"event_id": event_id})
+    # pending first: an order that is being paid right now is waited for here, and the
+    # next statement then finds it as 'paid' and refunds it.
     cur.execute(f"""
         UPDATE ticket_order SET status = 'cancelled'
         WHERE status = 'pending' AND order_id IN ({event_orders})
+    """, {"event_id": event_id})
+    cur.execute(f"""
+        UPDATE ticket_order SET status = 'refunded', refunded_at = now()
+        WHERE status = 'paid' AND order_id IN ({event_orders})
     """, {"event_id": event_id})
     # used tickets keep their check-in record; only valid ones are cancelled.
     cur.execute("""

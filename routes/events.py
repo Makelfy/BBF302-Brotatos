@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 import time
 
 import psycopg
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from psycopg.rows import dict_row
 
 from crud.event import (
@@ -30,7 +30,7 @@ from crud.event import (
 )
 from crud.organizer_profile import get_organizer_profile, list_organizers
 from crud.ticket_category import list_ticket_categories
-from crud.ticket_order import cancel_expired_orders
+from crud.ticket_order import cancel_expired_orders, has_order_for_event
 from crud.venue import list_venues
 from db import get_connection
 from routes._auth import current_user, login_required, roles_required
@@ -57,7 +57,8 @@ def _sync_completed_events() -> None:
         complete_ended_events()
         _last_completion_sync = now_mono
     except Exception:
-        pass
+        # The page still opens; the next request tries again.
+        current_app.logger.exception("complete_ended_events() failed")
 
 
 def _list_categories() -> list[dict]:
@@ -144,7 +145,9 @@ def detail_page(event_id: int):
     user = current_user()
     can_manage = _can_manage_event(user, event)
     if event["status"] != "published" and not can_manage:
-        abort(404)
+        # the "my orders" page links here, so a buyer can still open it (read-only).
+        if user is None or not has_order_for_event(user["user_id"], event_id):
+            abort(404)
 
     related_events = (
         related_events_by_copurchase(event_id)
@@ -259,6 +262,8 @@ def create_page():
             else:
                 flash("Etkinlik taslak olarak oluşturuldu.", "success")
                 return redirect(url_for("events.detail_page", event_id=event_id))
+        except EventUpdateError as exc:
+            flash(str(exc), "error")
         except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation):
             flash("Etkinlik bilgileri geçersiz. Bitiş başlangıçtan sonra olmalı; mekân ve kategoriyi de kontrol et.", "error")
 
@@ -418,10 +423,13 @@ def edit_page(event_id: int):
 @roles_required("organizer", "admin")
 def publish_action(event_id: int):
     user = current_user()
-    if publish_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
-        flash(f"#{event_id} numaralı etkinlik yayınlandı.", "success")
-    else:
-        flash("Etkinlik yayınlanamadı. Sana ait, yaklaşan bir taslak olmalı ve organizatörü onaylı olmalı.", "error")
+    try:
+        if publish_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
+            flash(f"#{event_id} numaralı etkinlik yayınlandı.", "success")
+        else:
+            flash("Etkinlik yayınlanamadı. Sana ait, yaklaşan bir taslak olmalı ve organizatörü onaylı olmalı.", "error")
+    except EventUpdateError as exc:
+        flash(f"Etkinlik yayınlanamadı. {exc}", "error")
     return redirect(request.referrer or url_for("events.manage_page"))
 
 
@@ -443,5 +451,6 @@ def delete_action(event_id: int):
     if delete_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
         flash(f"#{event_id} numaralı etkinlik silindi.", "success")
         return redirect(url_for("events.manage_page"))
-    flash("Etkinlik silinemedi. Bulunamadı, sana ait değil, organizatörü onaylı değil veya bileti satılmış.", "error")
+    flash("Etkinlik silinemedi. Bulunamadı, sana ait değil, organizatörü onaylı değil "
+          "ya da etkinlik için verilmiş bir sipariş var (iptal edilen ve süresi dolan siparişler de sayılır).", "error")
     return redirect(request.referrer or url_for("events.manage_page"))

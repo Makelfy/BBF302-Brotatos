@@ -37,6 +37,10 @@ class VenueAlreadyExists(Exception):
     """Raised when a venue with the same name already exists in the same city."""
 
 
+class VenueUsedByOthers(Exception):
+    """Raised when an organizer edits a venue where another organizer has an upcoming event."""
+
+
 # ---------------------------------------------------------------- C ----------
 
 def create_venue(created_by: int, name: str, address: str, district: str,
@@ -119,7 +123,8 @@ def update_venue(venue_id: int, user_id: int | None, name: str, address: str,
     of any upcoming event at this venue. Returns True if updated, False if the
     venue does not exist, is not owned (or the organizer is not verified), or
     the capacity is too small. Raises VenueAlreadyExists if the new name is
-    already used in that city.
+    already used in that city, and VenueUsedByOthers if another organizer has an
+    upcoming event there (their buyers rely on the address; an admin can still edit it).
 
     One transaction: lock the venue row, then add up the quotas, then update.
     Quota is only added while this row is share-locked (crud/ticket_category),
@@ -135,6 +140,13 @@ def update_venue(venue_id: int, user_id: int | None, name: str, address: str,
             """, params)
             if cur.fetchone() is None:
                 return False
+            cur.execute("""
+                SELECT EXISTS (SELECT 1 FROM event e
+                               WHERE e.venue_id = %(venue_id)s AND e.organizer_id <> %(user_id)s::int
+                                 AND e.status = 'published' AND e.end_datetime > now())
+            """, params)
+            if user_id is not None and cur.fetchone()[0]:
+                raise VenueUsedByOthers(venue_id)
             cur.execute("""
                 SELECT COALESCE(max(event_quota), 0)
                 FROM (SELECT sum(tc.quota) AS event_quota
@@ -164,7 +176,8 @@ def update_venue(venue_id: int, user_id: int | None, name: str, address: str,
 def delete_venue(venue_id: int, user_id: int | None) -> bool:
     """Delete a venue only if no event uses it (NOT EXISTS check, backed by
     ON DELETE RESTRICT on event.venue_id). Returns False if the venue does not
-    exist, is not owned (or the organizer is not verified), or is in use."""
+    exist, is not owned (or the organizer is not verified), or is in use (also
+    when an event is created there at the same moment)."""
     sql = f"""
         DELETE FROM venue v
         WHERE v.venue_id = %(venue_id)s
@@ -172,6 +185,9 @@ def delete_venue(venue_id: int, user_id: int | None) -> bool:
           AND NOT EXISTS (SELECT 1 FROM event e WHERE e.venue_id = v.venue_id)
         RETURNING v.venue_id
     """
-    with get_connection() as conn, conn.cursor() as cur:
-        cur.execute(sql, {"venue_id": venue_id, "user_id": user_id})
-        return cur.fetchone() is not None
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(sql, {"venue_id": venue_id, "user_id": user_id})
+            return cur.fetchone() is not None
+    except (errors.ForeignKeyViolation, errors.RestrictViolation):
+        return False

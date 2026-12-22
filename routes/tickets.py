@@ -1,5 +1,5 @@
 """Flask Blueprint for `ticket_category` CRUD (FR-10), the organizer sales
-dashboard Q-06 (FR-12) and the attendee list / door check-in Q-04 (FR-09),
+dashboard Q-06 and daily sales (FR-12) and the attendee list / door check-in Q-04 (FR-09),
 with role checks (NFR-02).
 
 Responsible member: Nagehan Raziye Dinç.
@@ -13,6 +13,7 @@ Access:
   - everyone can see the ticket categories of a published event;
   - the event's organizer (or an admin) can add, edit and delete them;
   - /organizer/sales shows the organizer's own events (all events for an admin);
+  - /events/<id>/sales (daily sales) is for the event's organizer or an admin;
   - /events/<id>/attendees (list + check-in) is for the event's organizer or an admin.
 """
 from __future__ import annotations
@@ -28,11 +29,13 @@ from crud.event import get_event
 from crud.ticket_category import (
     TicketCategoryNameExists,
     create_ticket_category,
+    daily_sales,
     delete_ticket_category,
     list_ticket_categories,
     sales_dashboard,
     update_ticket_category,
 )
+from crud.ticket_order import cancel_expired_orders
 from crud.venue import get_venue
 from routes._auth import current_user, roles_required
 from routes._input import date_error, length_error, max_number_error, price_error
@@ -133,6 +136,7 @@ def event_tickets_page(event_id: int):
     event = _load_event_or_404(event_id)
     if event["status"] != "published" and not _can_manage_event(current_user(), event):
         abort(404)
+    cancel_expired_orders()  # so the counts match the event page
     default_form = {
         "sales_start": _format_datetime_input(event["created_at"]),
         "sales_end": _format_datetime_input(event["start_datetime"]),
@@ -194,6 +198,7 @@ def edit_page(event_id: int, ticket_category_id: int):
     if blocked:
         flash(blocked, "error")
         return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
+    cancel_expired_orders()  # their seats do not block a lower quota
     category = next((c for c in list_ticket_categories(event_id)
                      if c["ticket_category_id"] == ticket_category_id), None)
     if category is None:
@@ -249,8 +254,8 @@ def delete_action(event_id: int, ticket_category_id: int):
                               organizer_id=_owner_filter_id(user)):
         flash("Bilet türü silindi.", "success")
     else:
-        flash("Bilet türü silinemedi. Sana ait değil veya bu türden bilet satılmış.",
-              "error")
+        flash("Bilet türü silinemedi. Sana ait değil ya da bu türden sipariş verilmiş "
+              "(iptal edilen ve süresi dolan siparişler de sayılır).", "error")
     return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
 
 
@@ -261,6 +266,7 @@ def delete_action(event_id: int, ticket_category_id: int):
 @roles_required("organizer", "admin")
 def sales_page():
     user = current_user()
+    cancel_expired_orders()  # so 'reserved' only counts orders that can still be paid
     rows = sales_dashboard(organizer_id=_owner_filter_id(user))
 
     # Group the per-category rows by event for the template, keeping the query order.
@@ -294,6 +300,25 @@ def sales_page():
         totals=totals,
         is_admin=(user["role"] == "admin"),
     )
+
+
+# ---------------------------------------------------------------------------
+# Daily sales of one event (FR-12)
+# ---------------------------------------------------------------------------
+@tickets_bp.get("/events/<int:event_id>/sales")
+@roles_required("organizer", "admin")
+def daily_sales_page(event_id: int):
+    user = current_user()
+    event = _load_event_or_404(event_id)
+    if not _can_manage_event(user, event):
+        abort(403)
+    days = daily_sales(event_id, organizer_id=_owner_filter_id(user))
+    totals = {
+        "orders": sum(d["orders"] for d in days),
+        "sold": sum(d["sold"] for d in days),
+        "revenue": sum((d["revenue"] for d in days), Decimal("0")),
+    }
+    return render_template("tickets/daily_sales.html", event=event, days=days, totals=totals)
 
 
 # ---------------------------------------------------------------------------

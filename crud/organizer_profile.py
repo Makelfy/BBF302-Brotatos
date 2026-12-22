@@ -127,14 +127,18 @@ def approve_organizer(organizer_id: int, admin_id: int) -> bool:
     active admin, set status = 'verified', verified_at = now() and
     verified_by = admin_id, and set users.role = 'organizer'.
     A rejected application can also be approved later; its rejected_* columns
-    are kept as history. Returns True if the profile was verified."""
+    are kept as history. Nobody can approve their own application.
+    Returns True if the profile was verified."""
     with get_connection() as conn, conn.cursor() as cur:
         # Same lock order as crud/admin_users.change_role (users, then profile),
         # so approving and demoting the same person cannot deadlock.
+        # A deactivated account cannot be approved: its events would be on sale again.
         cur.execute(
-            "SELECT 1 FROM users WHERE user_id = %(organizer_id)s FOR UPDATE",
+            "SELECT 1 FROM users WHERE user_id = %(organizer_id)s AND is_active FOR NO KEY UPDATE",
             {"organizer_id": organizer_id},
         )
+        if cur.fetchone() is None:
+            return False
         cur.execute(
             """
             UPDATE organizer_profile
@@ -143,6 +147,7 @@ def approve_organizer(organizer_id: int, admin_id: int) -> bool:
                 verified_by = %(admin_id)s
             WHERE organizer_id = %(organizer_id)s
               AND status IN ('pending', 'suspended', 'rejected')
+              AND organizer_id <> %(admin_id)s
               AND EXISTS (
                   SELECT 1
                   FROM users
@@ -182,6 +187,7 @@ def reject_organizer(organizer_id: int, admin_id: int, reason: str | None = None
             rejection_reason = %(reason)s
         WHERE organizer_id = %(organizer_id)s
           AND status = 'pending'
+          AND organizer_id <> %(admin_id)s
           AND EXISTS (
               SELECT 1
               FROM users
