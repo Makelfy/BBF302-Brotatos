@@ -74,13 +74,13 @@ def list_page():
 @login_required
 def add_action(event_id: int):
     if add_favorite(current_user()["user_id"], event_id):
-        flash("Event saved to your favorites.", "success")
+        flash("Etkinlik favorilerine eklendi.", "success")
         return _back("events.list_page")
     if _event_state(event_id) != "published":
         # Deleted or unpublished (possibly a moment ago): its page would 404.
-        flash("This event is no longer available, so it cannot be saved.", "error")
+        flash("Bu etkinlik artık yayında olmadığı için favorilere eklenemez.", "error")
         return redirect(url_for("events.list_page"))
-    flash("Event is already in your favorites.", "info")
+    flash("Etkinlik zaten favorilerinde.", "info")
     return _back("events.list_page")
 
 
@@ -92,13 +92,13 @@ def add_action(event_id: int):
 def note_action(favorite_id: int):
     notes = (request.form.get("notes") or "").strip()
     if "\x00" in notes:
-        flash("Notes cannot contain NUL characters.", "error")
+        flash("Not geçersiz karakter içeriyor.", "error")
     elif len(notes) > NOTES_MAX_LENGTH:
-        flash(f"Notes can be at most {NOTES_MAX_LENGTH} characters.", "error")
+        flash(f"Not en fazla {NOTES_MAX_LENGTH} karakter olabilir.", "error")
     elif update_favorite_note(favorite_id, current_user()["user_id"], notes):
-        flash("Note saved." if notes else "Note cleared.", "success")
+        flash("Not kaydedildi." if notes else "Not silindi.", "success")
     else:
-        flash("Favorite not found.", "error")
+        flash("Favori bulunamadı.", "error")
     return redirect(url_for("favorites.list_page"))
 
 
@@ -111,12 +111,12 @@ def remove_action(event_id: int):
     removed = remove_favorite(current_user()["user_id"], event_id)
     state = _event_state(event_id)
     if removed:
-        flash("Event removed from your favorites.", "success")
+        flash("Etkinlik favorilerinden çıkarıldı.", "success")
     elif state == "missing":
         # Deleting an event also deletes its favorites (ON DELETE CASCADE).
-        flash("This event no longer exists, so it is no longer in your favorites.", "info")
+        flash("Bu etkinlik silindiği için artık favorilerinde değil.", "info")
     else:
-        flash("This event was not in your favorites.", "info")
+        flash("Bu etkinlik favorilerinde değildi.", "info")
     if state == "published":
         return _back("favorites.list_page")
     return redirect(url_for("favorites.list_page"))

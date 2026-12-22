@@ -29,8 +29,8 @@ from routes._auth import current_user, roles_required
 venues_bp = Blueprint("venues", __name__)
 
 FORM_FIELDS = ("name", "address", "district", "city", "capacity")
-NOT_VERIFIED_MESSAGE = ("Your organizer profile is not verified (pending or suspended), "
-                        "so you cannot add, edit or delete venues.")
+NOT_VERIFIED_MESSAGE = ("Organizatör profilin onaylı değil (beklemede veya askıda). "
+                        "Mekân ekleyemez, düzenleyemez veya silemezsin.")
 
 
 def is_verified_actor(user: dict) -> bool:
@@ -60,13 +60,13 @@ def _read_form() -> tuple[dict, str | None]:
     """Read and validate the venue form. Returns (values, error message or None)."""
     values = {field: (request.form.get(field) or "").strip() for field in FORM_FIELDS}
     if not all(values[field] for field in ("name", "address", "district", "city")):
-        return values, "Name, address, district and city are required."
+        return values, "Ad, adres, ilçe ve şehir zorunlu."
     try:
         values["capacity"] = int(values["capacity"])
     except ValueError:
-        return values, "Capacity must be a whole number."
+        return values, "Kapasite tam sayı olmalı."
     if values["capacity"] <= 0:
-        return values, "Capacity must be greater than 0."
+        return values, "Kapasite 0'dan büyük olmalı."
     return values, None
 
 
@@ -120,17 +120,17 @@ def create_page():
     try:
         venue = create_venue(created_by=user["user_id"], **values)
     except VenueAlreadyExists:
-        flash(f"A venue named '{values['name']}' already exists in {values['city']}.", "error")
+        flash(f"'{values['name']}' adlı mekân bu şehirde zaten var: {values['city']}.", "error")
         return render_template("venues/form.html", mode="create", form=request.form)
-    except psycopg.errors.CheckViolation as exc:
-        flash(f"Invalid venue data: {exc.diag.constraint_name or exc}", "error")
+    except psycopg.errors.CheckViolation:
+        flash("Mekân bilgileri geçersiz. Alanları kontrol edip tekrar dene.", "error")
         return render_template("venues/form.html", mode="create", form=request.form)
 
     if venue is None:  # account changed in the meantime (crud/venue.create_venue checks again)
         flash(NOT_VERIFIED_MESSAGE, "error")
         return redirect(url_for("venues.list_page"))
 
-    flash(f"Venue '{venue['name']}' added.", "success")
+    flash(f"'{venue['name']}' adlı mekân eklendi.", "success")
     return redirect(url_for("venues.list_page", mine="1"))
 
 
@@ -162,18 +162,18 @@ def edit_page(venue_id: int):
     try:
         updated = update_venue(venue_id=venue_id, user_id=_owner_filter_id(user), **values)
     except VenueAlreadyExists:
-        flash(f"A venue named '{values['name']}' already exists in {values['city']}.", "error")
+        flash(f"'{values['name']}' adlı mekân bu şehirde zaten var: {values['city']}.", "error")
         return render_template("venues/form.html", mode="edit", venue=venue, form=request.form)
-    except psycopg.errors.CheckViolation as exc:
-        flash(f"Invalid venue data: {exc.diag.constraint_name or exc}", "error")
+    except psycopg.errors.CheckViolation:
+        flash("Mekân bilgileri geçersiz. Alanları kontrol edip tekrar dene.", "error")
         return render_template("venues/form.html", mode="edit", venue=venue, form=request.form)
 
     if not updated:
-        flash("Capacity cannot be lower than the total ticket quota of an upcoming event "
-              "at this venue.", "error")
+        flash("Kapasite, bu mekândaki yaklaşan bir etkinliğin toplam bilet kotasından "
+              "düşük olamaz.", "error")
         return render_template("venues/form.html", mode="edit", venue=venue, form=request.form)
 
-    flash("Venue updated.", "success")
+    flash("Mekân güncellendi.", "success")
     return redirect(url_for("venues.list_page"))
 
 
@@ -188,7 +188,7 @@ def delete_action(venue_id: int):
         flash(NOT_VERIFIED_MESSAGE, "error")
         return redirect(url_for("venues.list_page"))
     if delete_venue(venue_id=venue_id, user_id=_owner_filter_id(user)):
-        flash(f"Venue #{venue_id} deleted.", "success")
+        flash(f"#{venue_id} numaralı mekân silindi.", "success")
     else:
-        flash("Venue cannot be deleted (not found, not yours, or used by an event).", "error")
+        flash("Mekân silinemedi. Mekân bulunamadı, sana ait değil veya bir etkinlikte kullanılıyor.", "error")
     return redirect(request.referrer or url_for("venues.list_page"))

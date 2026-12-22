@@ -84,9 +84,9 @@ def buy_tickets(user_id: int, event_id: int, quantities: dict[int, int]) -> int:
     quantities = {cid: qty for cid, qty in quantities.items() if qty > 0}
     total = sum(quantities.values())
     if total == 0:
-        raise PurchaseError("Choose at least one ticket.")
+        raise PurchaseError("En az bir bilet seç.")
     if total > MAX_TICKETS_PER_ORDER:
-        raise PurchaseError(f"You can buy at most {MAX_TICKETS_PER_ORDER} tickets in one order.")
+        raise PurchaseError(f"Bir siparişte en fazla {MAX_TICKETS_PER_ORDER} bilet alabilirsin.")
 
     # an exception inside the block rolls everything back.
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
@@ -102,9 +102,9 @@ def buy_tickets(user_id: int, event_id: int, quantities: dict[int, int]) -> int:
         """, {"event_id": event_id})
         event = cur.fetchone()
         if event is None or event["status"] != "published" or not event["upcoming"]:
-            raise PurchaseError("Tickets for this event are not on sale.")
+            raise PurchaseError("Bu etkinliğin biletleri satışta değil.")
         if event["organizer_status"] != "verified":
-            raise PurchaseError("Ticket sales for this event are paused (its organizer is not verified).")
+            raise PurchaseError("Bu etkinliğin bilet satışı durduruldu (organizatör onaylı değil).")
 
         # chosen categories of this event only (one order = one event).
         cur.execute(f"""
@@ -117,15 +117,15 @@ def buy_tickets(user_id: int, event_id: int, quantities: dict[int, int]) -> int:
         """, {"event_id": event_id, "ids": list(quantities)})
         categories = cur.fetchall()
         if len(categories) != len(quantities):
-            raise PurchaseError("A chosen ticket category does not belong to this event.")
+            raise PurchaseError("Seçtiğin bilet türü bu etkinliğe ait değil.")
 
         # check sales period and remaining quota.
         for c in categories:
             if not c["on_sale"]:
-                raise PurchaseError(f"'{c['name']}' tickets are not on sale right now.")
+                raise PurchaseError(f"'{c['name']}' biletleri şu anda satışta değil.")
             remaining = c["quota"] - c["sold"]
             if quantities[c["ticket_category_id"]] > remaining:
-                raise PurchaseError(f"Only {remaining} '{c['name']}' tickets are left.")
+                raise PurchaseError(f"'{c['name']}' türünde yalnızca {remaining} bilet kaldı.")
 
         cur.execute("""
             INSERT INTO ticket_order (user_id)

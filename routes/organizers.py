@@ -73,11 +73,11 @@ def login_page():
         password = request.form.get("password", "")
         user = authenticate(email, password)
         if user is None:
-            flash("Invalid e-mail/password or inactive account.", "error")
+            flash("E-posta veya şifre yanlış ya da hesap aktif değil.", "error")
         else:
             session.clear()
             session["user_id"] = user["user_id"]
-            flash(f"Signed in as {user['full_name']} ({user['role']}).", "success")
+            flash(f"Giriş yaptın. Hoş geldin, {user['full_name']}!", "success")
             return redirect(url_for("organizers.list_page"))
     return render_template("login.html")
 
@@ -85,7 +85,7 @@ def login_page():
 @organizers_bp.post("/logout")
 def logout_action():
     session.clear()
-    flash("Signed out.", "info")
+    flash("Çıkış yaptın.", "info")
     return redirect(url_for("home"))
 
 
@@ -151,11 +151,11 @@ def follow_action(organizer_id: int):
     try:
         created = follow_organizer(user["user_id"], organizer_id)
         if created:
-            flash("Organizer followed.", "success")
+            flash("Organizatörü takip ediyorsun.", "success")
         else:
-            flash("Already following (or organizer is not verified).", "info")
+            flash("Bu organizatörü zaten takip ediyorsun veya organizatör onaylı değil.", "info")
     except CannotFollowSelf:
-        flash("You cannot follow your own organizer profile.", "error")
+        flash("Kendi organizatör profilini takip edemezsin.", "error")
 
     return redirect(
         _safe_redirect_target(url_for("organizers.detail_page", organizer_id=organizer_id))
@@ -168,9 +168,9 @@ def unfollow_action(organizer_id: int):
     user = _require_user()
     removed = unfollow_organizer(user["user_id"], organizer_id)
     if removed:
-        flash("Organizer unfollowed.", "info")
+        flash("Organizatörü takip etmeyi bıraktın.", "info")
     else:
-        flash("You were not following this organizer.", "info")
+        flash("Bu organizatörü zaten takip etmiyordun.", "info")
 
     return redirect(_safe_redirect_target(url_for("organizers.following_page")))
 
@@ -238,7 +238,7 @@ def apply_action():
     user = _require_user()
     display_name = (request.form.get("display_name") or "").strip()
     if not display_name:
-        flash("Display name is required.", "error")
+        flash("Görünen ad zorunlu.", "error")
         return redirect(url_for("organizers.my_profile_page"))
 
     try:
@@ -249,11 +249,11 @@ def apply_action():
             contact_email=request.form.get("contact_email"),
             website=request.form.get("website"),
         )
-        flash("Organizer application submitted (status: pending).", "success")
+        flash("Organizatör başvurun gönderildi. Durum: Beklemede.", "success")
     except AlreadyApplied:
-        flash("You already have an organizer profile or pending application.", "error")
-    except psycopg.errors.CheckViolation as exc:
-        flash(f"Invalid profile data: {exc.diag.constraint_name or exc}", "error")
+        flash("Zaten bir organizatör profilin veya bekleyen başvurun var.", "error")
+    except psycopg.errors.CheckViolation:
+        flash("Profil bilgileri geçersiz. Görünen adı ve iletişim e-postasını kontrol et.", "error")
 
     return redirect(url_for("organizers.my_profile_page"))
 
@@ -264,7 +264,7 @@ def edit_own_action():
     user = _require_user()
     display_name = (request.form.get("display_name") or "").strip()
     if not display_name:
-        flash("Display name cannot be blank.", "error")
+        flash("Görünen ad boş olamaz.", "error")
         return redirect(url_for("organizers.my_profile_page"))
 
     try:
@@ -276,11 +276,11 @@ def edit_own_action():
             website=request.form.get("website"),
         )
         if updated is None:
-            flash("No organizer profile found for your account.", "error")
+            flash("Hesabına ait bir organizatör profili bulunamadı.", "error")
         else:
-            flash("Organizer profile updated.", "success")
-    except psycopg.errors.CheckViolation as exc:
-        flash(f"Invalid profile data: {exc.diag.constraint_name or exc}", "error")
+            flash("Organizatör profilin güncellendi.", "success")
+    except psycopg.errors.CheckViolation:
+        flash("Profil bilgileri geçersiz. Görünen adı ve iletişim e-postasını kontrol et.", "error")
 
     return redirect(url_for("organizers.my_profile_page"))
 
@@ -290,9 +290,9 @@ def edit_own_action():
 def withdraw_action():
     user = _require_user()
     if withdraw_application(user["user_id"]):
-        flash("Your pending organizer application has been withdrawn.", "success")
+        flash("Bekleyen organizatör başvurun geri çekildi.", "success")
     else:
-        flash("Only pending applications can be withdrawn.", "error")
+        flash("Yalnızca bekleyen başvurular geri çekilebilir.", "error")
     return redirect(url_for("organizers.my_profile_page"))
 
 
@@ -321,11 +321,11 @@ def admin_approve_action(organizer_id: int):
     user = _require_user()
     if approve_organizer(organizer_id=organizer_id, admin_id=user["user_id"]):
         flash(
-            f"Organizer #{organizer_id} approved (status='verified' and users.role='organizer').",
+            f"#{organizer_id} numaralı organizatör onaylandı ve hesaba Organizatör rolü verildi.",
             "success",
         )
     else:
-        flash(f"Organizer #{organizer_id} could not be approved (already verified or missing).", "error")
+        flash(f"#{organizer_id} numaralı organizatör onaylanamadı (zaten onaylı veya bulunamadı).", "error")
     return redirect(url_for("organizers.admin_queue_page"))
 
 
@@ -334,11 +334,11 @@ def admin_approve_action(organizer_id: int):
 def admin_reject_action(organizer_id: int):
     reason = (request.form.get("reason") or "").strip()
     if len(reason) > REJECTION_REASON_MAX_LENGTH:
-        flash(f"The reason can be at most {REJECTION_REASON_MAX_LENGTH} characters.", "error")
+        flash(f"Ret nedeni en fazla {REJECTION_REASON_MAX_LENGTH} karakter olabilir.", "error")
     elif reject_organizer(organizer_id, admin_id=_require_user()["user_id"], reason=reason):
-        flash(f"Application #{organizer_id} rejected.", "success")
+        flash(f"#{organizer_id} numaralı başvuru reddedildi.", "success")
     else:
-        flash(f"Application #{organizer_id} could not be rejected (not pending or missing).", "error")
+        flash(f"#{organizer_id} numaralı başvuru reddedilemedi (beklemede değil veya bulunamadı).", "error")
     return redirect(url_for("organizers.admin_queue_page"))
 
 
@@ -346,7 +346,7 @@ def admin_reject_action(organizer_id: int):
 @roles_required("admin")
 def admin_suspend_action(organizer_id: int):
     if suspend_organizer(organizer_id=organizer_id):
-        flash(f"Organizer #{organizer_id} suspended. Ticket sales for their events are paused.", "success")
+        flash(f"#{organizer_id} numaralı organizatör askıya alındı. Etkinliklerinin bilet satışı durduruldu.", "success")
     else:
-        flash(f"Organizer #{organizer_id} could not be suspended (only verified organizers can be suspended).", "error")
+        flash(f"#{organizer_id} numaralı organizatör askıya alınamadı (yalnızca onaylı organizatörler askıya alınabilir).", "error")
     return redirect(url_for("organizers.admin_queue_page"))

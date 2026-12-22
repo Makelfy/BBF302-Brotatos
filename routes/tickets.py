@@ -42,14 +42,14 @@ tickets_bp = Blueprint("tickets", __name__)
 
 EDITABLE_STATUSES = ("draft", "published")
 REJECTED_MESSAGE = (
-    "Ticket category was not saved. Check that: sales end before the event starts, "
-    "the event's total quota stays within the venue capacity, the quota is not lower "
-    "than the tickets already taken, and the event is an upcoming draft or published "
-    "event you own."
+    "Bilet türü kaydedilmedi. Şunları kontrol et: satış, etkinlik başlamadan bitmeli; "
+    "toplam kota mekân kapasitesini aşmamalı; kota, alınmış bilet sayısından "
+    "düşük olmamalı; etkinlik sana ait, yaklaşan bir taslak veya yayında olan "
+    "bir etkinlik olmalı."
 )
-NOT_VERIFIED_MESSAGE = ("Your organizer profile is not verified (pending or suspended), "
-                        "so you cannot add, edit or delete ticket categories.")
-STARTED_MESSAGE = "This event has already started, so its ticket categories can no longer be changed."
+NOT_VERIFIED_MESSAGE = ("Organizatör profilin onaylı değil (beklemede veya askıda). "
+                        "Bilet türü ekleyemez, düzenleyemez veya silemezsin.")
+STARTED_MESSAGE = "Bu etkinlik başladığı için bilet türleri artık değiştirilemez."
 
 
 def _change_blocked(user: dict, event: dict) -> str | None:
@@ -81,18 +81,18 @@ def _read_form() -> tuple[dict, str | None]:
         "sales_end": _parse_local_datetime(request.form.get("sales_end")),
     }
     if not values["name"]:
-        return values, "Name is required."
+        return values, "Ad zorunlu."
     try:
         values["price"] = Decimal((request.form.get("price") or "").replace(",", "."))
         values["quota"] = int(request.form.get("quota") or "")
     except (InvalidOperation, ValueError):
-        return values, "Price must be a number and quota a whole number."
+        return values, "Fiyat sayı, kota tam sayı olmalı."
     if values["price"] < 0 or values["quota"] <= 0:
-        return values, "Price cannot be negative and quota must be greater than 0."
+        return values, "Fiyat negatif olamaz ve kota 0'dan büyük olmalı."
     if values["sales_start"] is None or values["sales_end"] is None:
-        return values, "Sales start and sales end are required."
+        return values, "Satış başlangıcı ve satış bitişi zorunlu."
     if values["sales_end"] <= values["sales_start"]:
-        return values, "Sales end must be after sales start."
+        return values, "Satış bitişi satış başlangıcından sonra olmalı."
     return values, None
 
 
@@ -157,17 +157,17 @@ def create_action(event_id: int):
             event_id=event_id, organizer_id=_owner_filter_id(user), **values
         )
     except TicketCategoryNameExists:
-        flash(f"This event already has a ticket category named '{values['name']}'.", "error")
+        flash(f"Bu etkinlikte '{values['name']}' adlı bir bilet türü zaten var.", "error")
         return _render_event_tickets(event, request.form)
-    except psycopg.errors.CheckViolation as exc:
-        flash(f"Invalid ticket category: {exc.diag.constraint_name or exc}", "error")
+    except psycopg.errors.CheckViolation:
+        flash("Bilet türü bilgileri geçersiz. Alanları kontrol edip tekrar dene.", "error")
         return _render_event_tickets(event, request.form)
 
     if new_id is None:
         flash(REJECTED_MESSAGE, "error")
         return _render_event_tickets(event, request.form)
 
-    flash(f"Ticket category '{values['name']}' added.", "success")
+    flash(f"'{values['name']}' adlı bilet türü eklendi.", "success")
     return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
 
 
@@ -213,17 +213,17 @@ def edit_page(event_id: int, ticket_category_id: int):
             **values,
         )
     except TicketCategoryNameExists:
-        flash(f"This event already has a ticket category named '{values['name']}'.", "error")
+        flash(f"Bu etkinlikte '{values['name']}' adlı bir bilet türü zaten var.", "error")
         return _render_event_tickets(event, request.form, edit_category=category)
-    except psycopg.errors.CheckViolation as exc:
-        flash(f"Invalid ticket category: {exc.diag.constraint_name or exc}", "error")
+    except psycopg.errors.CheckViolation:
+        flash("Bilet türü bilgileri geçersiz. Alanları kontrol edip tekrar dene.", "error")
         return _render_event_tickets(event, request.form, edit_category=category)
 
     if not updated:
         flash(REJECTED_MESSAGE, "error")
         return _render_event_tickets(event, request.form, edit_category=category)
 
-    flash("Ticket category updated.", "success")
+    flash("Bilet türü güncellendi.", "success")
     return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
 
 
@@ -239,9 +239,9 @@ def delete_action(event_id: int, ticket_category_id: int):
         return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
     if delete_ticket_category(ticket_category_id=ticket_category_id,
                               organizer_id=_owner_filter_id(user)):
-        flash("Ticket category deleted.", "success")
+        flash("Bilet türü silindi.", "success")
     else:
-        flash("Ticket category cannot be deleted (not yours, or tickets were already sold).",
+        flash("Bilet türü silinemedi. Sana ait değil veya bu türden bilet satılmış.",
               "error")
     return redirect(url_for("tickets.event_tickets_page", event_id=event_id))
 
@@ -292,14 +292,14 @@ def sales_page():
 # Q-04 + FR-09: attendee list and door check-in
 # ---------------------------------------------------------------------------
 CHECKIN_MESSAGES = {
-    attendee.NOT_FOUND: ("error", "No ticket with code {code}."),
-    attendee.OTHER_EVENT: ("error", "Ticket {code} is not for this event."),
-    attendee.ALREADY_USED: ("error", "Ticket {code} was already used at {time} ({name})."),
-    attendee.TICKET_CANCELLED: ("error", "Ticket {code} is cancelled (refunded order or cancelled event)."),
-    attendee.NOT_PAID: ("error", "Ticket {code} belongs to an order that is not paid."),
-    attendee.EVENT_CLOSED: ("error", "Check-in is closed: it is open for published events from "
-                                     "3 hours before the start until the end."),
-    attendee.NOT_ALLOWED: ("error", "You cannot check in tickets for this event."),
+    attendee.NOT_FOUND: ("error", "{code} kodlu bilet bulunamadı."),
+    attendee.OTHER_EVENT: ("error", "{code} kodlu bilet bu etkinliğe ait değil."),
+    attendee.ALREADY_USED: ("error", "{code} kodlu bilet zaten kullanıldı. Giriş saati: {time} ({name})."),
+    attendee.TICKET_CANCELLED: ("error", "{code} kodlu bilet iptal edilmiş (sipariş iade edilmiş veya etkinlik iptal edilmiş)."),
+    attendee.NOT_PAID: ("error", "{code} kodlu biletin siparişi henüz ödenmemiş."),
+    attendee.EVENT_CLOSED: ("error", "Giriş kapalı. Giriş, yayında olan etkinliklerde başlangıçtan "
+                                     "3 saat önce açılır ve etkinlik bitince kapanır."),
+    attendee.NOT_ALLOWED: ("error", "Bu etkinlikte bilet kontrolü yapma yetkin yok."),
 }
 
 
@@ -336,13 +336,13 @@ def check_in_action(event_id: int):
         abort(403)
     code = (request.form.get("ticket_code") or "").strip().lower()
     if not code:
-        flash("Enter a ticket code.", "error")
+        flash("Bir bilet kodu yaz.", "error")
         return redirect(url_for("tickets.attendees_page", event_id=event_id))
 
     result, ticket = attendee.check_in_ticket(event_id, organizer_id=_owner_filter_id(user),
                                               ticket_code=code)
     if result == attendee.CHECKED_IN:
-        flash(f"Checked in: {ticket['attendee_name']} ({ticket['ticket_category']}).", "success")
+        flash(f"Giriş kaydedildi: {ticket['attendee_name']} ({ticket['ticket_category']}).", "success")
     else:
         category, template = CHECKIN_MESSAGES[result]
         time = (ticket["checked_in_at"].astimezone(ISTANBUL).strftime("%H:%M")

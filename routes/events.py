@@ -39,8 +39,8 @@ from routes.venues import is_verified_actor
 events_bp = Blueprint("events", __name__)
 
 ISTANBUL = timezone(timedelta(hours=3))
-NOT_VERIFIED_MESSAGE = ("Your organizer profile is not verified (pending or suspended), "
-                        "so you cannot edit, publish or delete events.")
+NOT_VERIFIED_MESSAGE = ("Organizatör profilin onaylı değil (beklemede veya askıda). "
+                        "Etkinlik düzenleyemez, yayınlayamaz veya silemezsin.")
 VALID_STATUSES = ("draft", "published", "cancelled", "completed")
 _COMPLETION_SYNC_INTERVAL = 60.0
 _last_completion_sync: float = 0.0
@@ -195,7 +195,7 @@ def create_page():
                 else user["user_id"]
             )
         except ValueError:
-            flash("Please select a valid organizer, venue, and category.", "error")
+            flash("Geçerli bir organizatör, mekân ve kategori seç.", "error")
             return render_template(
                 "events/form.html",
                 mode="create",
@@ -207,7 +207,7 @@ def create_page():
             )
 
         if not title or start_dt is None or end_dt is None:
-            flash("Title, start date/time, and end date/time are required.", "error")
+            flash("Etkinlik adı, başlangıç ve bitiş zamanı zorunlu.", "error")
             return render_template(
                 "events/form.html",
                 mode="create",
@@ -229,12 +229,12 @@ def create_page():
                 end_datetime=end_dt,
             )
             if event_id is None:
-                flash("Only verified organizers can create events.", "error")
+                flash("Yalnızca onaylı organizatörler etkinlik oluşturabilir.", "error")
             else:
-                flash("Event created as draft.", "success")
+                flash("Etkinlik taslak olarak oluşturuldu.", "success")
                 return redirect(url_for("events.detail_page", event_id=event_id))
-        except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation) as exc:
-            flash(f"Invalid event data: {exc.diag.constraint_name or exc}", "error")
+        except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation):
+            flash("Etkinlik bilgileri geçersiz. Bitiş başlangıçtan sonra olmalı; mekân ve kategoriyi de kontrol et.", "error")
 
         return render_template(
             "events/form.html",
@@ -249,7 +249,7 @@ def create_page():
     if not is_admin:
         profile = get_organizer_profile(user["user_id"])
         if profile is None or profile["status"] != "verified":
-            flash("Your organizer profile must be verified before creating events.", "error")
+            flash("Etkinlik oluşturmak için organizatör profilinin onaylanması gerekiyor.", "error")
             return redirect(url_for("organizers.my_profile_page"))
 
     return render_template(
@@ -276,7 +276,7 @@ def edit_page(event_id: int):
         flash(NOT_VERIFIED_MESSAGE, "error")
         return redirect(url_for("events.detail_page", event_id=event_id))
     if event["status"] not in ("draft", "published"):
-        flash("Only draft or published events can be edited.", "error")
+        flash("Yalnızca taslak veya yayında olan etkinlikler düzenlenebilir.", "error")
         return redirect(url_for("events.detail_page", event_id=event_id))
 
     venues = list_venues(limit=200)
@@ -292,7 +292,7 @@ def edit_page(event_id: int):
             venue_id = int(request.form.get("venue_id") or "")
             category_id = int(request.form.get("category_id") or "")
         except ValueError:
-            flash("Please select a valid venue and category.", "error")
+            flash("Geçerli bir mekân ve kategori seç.", "error")
             return render_template(
                 "events/form.html",
                 mode="edit",
@@ -305,7 +305,7 @@ def edit_page(event_id: int):
             )
 
         if not title or start_dt is None or end_dt is None:
-            flash("Title, start date/time, and end date/time are required.", "error")
+            flash("Etkinlik adı, başlangıç ve bitiş zamanı zorunlu.", "error")
             return render_template(
                 "events/form.html",
                 mode="edit",
@@ -329,13 +329,13 @@ def edit_page(event_id: int):
                 end_datetime=end_dt,
             )
             if updated:
-                flash("Event updated.", "success")
+                flash("Etkinlik güncellendi.", "success")
                 return redirect(url_for("events.detail_page", event_id=event_id))
-            flash("Event could not be updated (must be draft or published, and its organizer verified).", "error")
+            flash("Etkinlik güncellenemedi. Taslak veya yayında olmalı ve organizatörü onaylı olmalı.", "error")
         except EventUpdateError as exc:
             flash(str(exc), "error")
-        except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation) as exc:
-            flash(f"Invalid event data: {exc.diag.constraint_name or exc}", "error")
+        except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation):
+            flash("Etkinlik bilgileri geçersiz. Bitiş başlangıçtan sonra olmalı; mekân ve kategoriyi de kontrol et.", "error")
 
         return render_template(
             "events/form.html",
@@ -373,9 +373,9 @@ def edit_page(event_id: int):
 def publish_action(event_id: int):
     user = current_user()
     if publish_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
-        flash(f"Event #{event_id} published.", "success")
+        flash(f"#{event_id} numaralı etkinlik yayınlandı.", "success")
     else:
-        flash("Event could not be published (must be an upcoming draft you own, and its organizer verified).", "error")
+        flash("Etkinlik yayınlanamadı. Sana ait, yaklaşan bir taslak olmalı ve organizatörü onaylı olmalı.", "error")
     return redirect(request.referrer or url_for("events.manage_page"))
 
 
@@ -384,9 +384,9 @@ def publish_action(event_id: int):
 def cancel_action(event_id: int):
     user = current_user()
     if cancel_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
-        flash(f"Event #{event_id} cancelled. Its paid orders were refunded and its tickets cancelled.", "info")
+        flash(f"#{event_id} numaralı etkinlik iptal edildi. Ödenmiş siparişler iade edildi ve biletler iptal edildi.", "info")
     else:
-        flash("Event could not be cancelled (must be an upcoming draft or published event).", "error")
+        flash("Etkinlik iptal edilemedi. Taslak veya yayında olan, yaklaşan bir etkinlik olmalı.", "error")
     return redirect(request.referrer or url_for("events.manage_page"))
 
 
@@ -395,7 +395,7 @@ def cancel_action(event_id: int):
 def delete_action(event_id: int):
     user = current_user()
     if delete_event(event_id=event_id, organizer_id=_owner_filter_id(user)):
-        flash(f"Event #{event_id} deleted.", "success")
+        flash(f"#{event_id} numaralı etkinlik silindi.", "success")
         return redirect(url_for("events.manage_page"))
-    flash("Event cannot be deleted (not found, not owned, organizer not verified, or tickets have already been sold).", "error")
+    flash("Etkinlik silinemedi. Bulunamadı, sana ait değil, organizatörü onaylı değil veya bileti satılmış.", "error")
     return redirect(request.referrer or url_for("events.manage_page"))
