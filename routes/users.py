@@ -36,11 +36,11 @@ def register_page():
         confirm_password = request.form.get("confirm_password") or ""
 
         if not email or not full_name or not password:
-            flash("E-mail, full name, and password are required.", "error")
+            flash("E-posta, ad soyad ve şifre zorunlu.", "error")
             return render_template("users/register.html", form=request.form)
 
         if password != confirm_password:
-            flash("Passwords do not match.", "error")
+            flash("Şifreler eşleşmiyor.", "error")
             return render_template("users/register.html", form=request.form)
 
         try:
@@ -52,12 +52,12 @@ def register_page():
             )
             session.clear()
             session["user_id"] = user["user_id"]
-            flash(f"Account created. Welcome, {user['full_name']}!", "success")
+            flash(f"Hesabın oluşturuldu. Hoş geldin, {user['full_name']}!", "success")
             return redirect(url_for("users.profile_page"))
         except EmailAlreadyExists:
-            flash("An account with this e-mail already exists.", "error")
-        except psycopg.errors.CheckViolation as exc:
-            flash(f"Invalid registration data: {exc.diag.constraint_name or exc}", "error")
+            flash("Bu e-posta ile açılmış bir hesap zaten var.", "error")
+        except psycopg.errors.CheckViolation:
+            flash("Kayıt bilgileri geçersiz. Ad soyad ve e-posta adresini kontrol et.", "error")
 
         return render_template("users/register.html", form=request.form)
 
@@ -81,17 +81,17 @@ def edit_profile_action():
     phone = (request.form.get("phone") or "").strip() or None
 
     if not full_name:
-        flash("Full name cannot be blank.", "error")
+        flash("Ad soyad boş olamaz.", "error")
         return redirect(url_for("users.profile_page"))
 
     try:
         updated = update_profile(user["user_id"], full_name=full_name, phone=phone)
         if updated is None:
-            flash("Account not found.", "error")
+            flash("Hesap bulunamadı.", "error")
         else:
-            flash("Profile updated.", "success")
-    except psycopg.errors.CheckViolation as exc:
-        flash(f"Invalid profile data: {exc.diag.constraint_name or exc}", "error")
+            flash("Profilin güncellendi.", "success")
+    except psycopg.errors.CheckViolation:
+        flash("Profil bilgileri geçersiz. Alanları kontrol edip tekrar dene.", "error")
 
     return redirect(url_for("users.profile_page"))
 
@@ -105,16 +105,16 @@ def change_password_action():
     confirm_password = request.form.get("confirm_password") or ""
 
     if not old_password or not new_password:
-        flash("Current and new passwords are required.", "error")
+        flash("Mevcut şifre ve yeni şifre zorunlu.", "error")
         return redirect(url_for("users.profile_page"))
 
     if new_password != confirm_password:
-        flash("New passwords do not match.", "error")
+        flash("Yeni şifreler eşleşmiyor.", "error")
         return redirect(url_for("users.profile_page"))
 
     if change_password(user["user_id"], old_password=old_password, new_password=new_password):
-        flash("Password changed successfully.", "success")
+        flash("Şifren değiştirildi.", "success")
     else:
-        flash("Current password is incorrect.", "error")
+        flash("Mevcut şifre yanlış.", "error")
 
     return redirect(url_for("users.profile_page"))

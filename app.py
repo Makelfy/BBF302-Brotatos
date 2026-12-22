@@ -99,8 +99,8 @@ def forbidden_error(_error):
         render_template(
             "error.html",
             code=403,
-            title="Access Denied",
-            message="You do not have permission to view or perform this action.",
+            title="Erişim yetkin yok",
+            message="Bu sayfayı görme veya bu işlemi yapma yetkin yok.",
         ),
         403,
     )
@@ -112,8 +112,8 @@ def not_found_error(_error):
         render_template(
             "error.html",
             code=404,
-            title="Page Not Found",
-            message="The page or resource you requested could not be found.",
+            title="Sayfa bulunamadı",
+            message="Aradığın sayfa veya içerik bulunamadı.",
         ),
         404,
     )

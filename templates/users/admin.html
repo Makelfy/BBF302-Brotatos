@@ -74,7 +74,7 @@
   <tbody>
   {% for u in users %}
     <tr data-role="{{ u.role }}" data-status="{{ 'active' if u.is_active else 'inactive' }}">
-      <td><strong>{{ u.full_name }}</strong>{% if u.user_id == me_id %} <small title="Your account (you)">(sen)</small>{% endif %}
+      <td><strong>{{ u.full_name }}</strong>{% if u.user_id == me_id %} <small title="Senin hesabın">(sen)</small>{% endif %}
         {% if u.organizer_status %}<br><small>Profil · {{ status_labels.get(u.organizer_status,u.organizer_status) }}</small>{% endif %}
       </td>
       <td>{{ u.email }}</td>
@@ -109,7 +109,7 @@
       {% endif %}
 
 {% else %}
-  <p title="No users match these filters.">Bu filtrelerle eşleşen kullanıcı bulunamadı.</p>
+  <p>Bu filtrelerle eşleşen kullanıcı bulunamadı.</p>
 {% endif %}
 </div>
 <p class="muted">Kendi hesabını buradan değiştiremezsin. Yönetici hesapları silinemez. Siparişi veya etkinliği olan hesapları pasife alabilirsin.</p>

@@ -115,7 +115,7 @@ def test_suspended_organizer_cannot_change_events(client, org, make_event):  # n
     # Pages
     login(client, org)
     assert client.get(f"/organizer/events/{published}/edit").status_code == 302
-    assert any("not verified" in m for m in flashes(client))
+    assert any("profilin onaylı değil" in m for m in flashes(client))
     client.post(f"/organizer/events/{draft}/publish")
     client.post(f"/organizer/events/{draft}/delete")
     assert event_row(published) == ("Pytest Event", "published")
@@ -132,7 +132,7 @@ def test_suspension_stops_sales_and_approval_restores_them(client, org, admin, b
     assert ticket_order.pay_order(paid, buyer, "wallet")
     assert suspend_organizer(org)
 
-    with pytest.raises(ticket_order.PurchaseError, match="paused"):
+    with pytest.raises(ticket_order.PurchaseError, match="bilet satışı durduruldu"):
         ticket_order.buy_tickets(buyer, event_id, {category_id: 1})
     assert not ticket_order.pay_order(pending, buyer, "wallet")
     assert ticket_order.refund_order(paid, buyer)              # buyers can still get their money back
@@ -179,7 +179,7 @@ def test_demoting_an_organizer_suspends_the_profile(client, org, admin, buyer, m
     category_id = add_category(event_id)
     login(client, admin)
     client.post(f"/admin/users/{org}/role", data={"role": "user"})
-    assert any("profile was suspended" in m for m in flashes(client))
+    assert any("profili askıya alındı" in m for m in flashes(client))
 
     profile = get_organizer_profile(org)
     assert (profile["user_role"], profile["status"]) == ("user", "suspended")

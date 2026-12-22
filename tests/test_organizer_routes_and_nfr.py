@@ -49,7 +49,7 @@ class OrganizerRoutesAndNfrTests(unittest.TestCase):
             # NFR-08 accessibility landmarks & skip link
             self.assertIn('class="skip-link"', html)
             self.assertIn('id="main-content"', html)
-            self.assertIn('aria-label="Primary"', html)
+            self.assertIn('aria-label="Ana menü"', html)
 
         # NFR-02 session cookie flags
         self.assertTrue(app.config.get("SESSION_COOKIE_HTTPONLY"))
@@ -67,7 +67,7 @@ class OrganizerRoutesAndNfrTests(unittest.TestCase):
         missing = self.client.get("/organizers/999999999")
         self.assertEqual(missing.status_code, 404)
         body = missing.get_data(as_text=True)
-        self.assertIn("Page Not Found", body)
+        self.assertIn("Sayfa bulunamadı", body)
         self.assertIn('role="alert"', body)
 
     def test_protected_routes_require_login(self):
@@ -85,7 +85,7 @@ class OrganizerRoutesAndNfrTests(unittest.TestCase):
         ):
             resp = getattr(self.client, method)(path)
             self.assertEqual(resp.status_code, 403, f"Expected 403 for user {method.upper()} {path}")
-            self.assertIn("Access Denied", resp.get_data(as_text=True))
+            self.assertIn("Erişim yetkin yok", resp.get_data(as_text=True))
 
         self._login_as("admin@brotatos.test")
         for path in (

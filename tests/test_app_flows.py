@@ -80,7 +80,7 @@ def test_buy_pay_rename_refund(client, org, buyer, make_event):  # noqa: F811
     client.post(f"/orders/{order_id}/pay", data={"payment_method": "credit_card"})
     assert order_status(order_id) == "paid"
     client.post(f"/orders/{order_id}/pay", data={"payment_method": "credit_card"})
-    assert said(client, "cannot be paid")
+    assert said(client, "Bu sipariş ödenemez")
 
     ticket_id = one("SELECT min(ticket_id) FROM ticket WHERE order_id = %(o)s", o=order_id)[0]
     rename = f"/orders/{order_id}/tickets/{ticket_id}/rename"
@@ -93,15 +93,15 @@ def test_buy_pay_rename_refund(client, org, buyer, make_event):  # noqa: F811
     client.post(f"/orders/{order_id}/refund")
     assert order_status(order_id) == "refunded" and ticket_states(order_id) == ["cancelled"] * 2
     client.post(f"/orders/{order_id}/refund")
-    assert said(client, "cannot be refunded")
+    assert said(client, "Bu sipariş iade edilemez")
     client.post(rename, data={"attendee_name": "Too late"})
-    assert said(client, "cannot be changed")
+    assert said(client, "Bu bilet değiştirilemez")
     assert client.get("/orders").status_code == 200
 
 
 @pytest.mark.parametrize("quantity, message", [
-    ("abc", "whole numbers"), ("-1", "cannot be negative"), ("0", "at least one"),
-    ("11", "at most 10"), ("4", "Only 3"),
+    ("abc", "tam sayı olmalı"), ("-1", "negatif olamaz"), ("0", "En az bir bilet"),
+    ("11", "en fazla 10 bilet"), ("4", "yalnızca 3 bilet kaldı"),
 ])
 def test_buy_rejects_bad_quantities(client, org, buyer, make_event, quantity, message):  # noqa: F811
     event_id, _ = make_event(org)
@@ -120,13 +120,13 @@ def test_buy_rejects_wrong_event_and_closed_sales(client, org, buyer, make_event
     draft_category = add_category(draft)
     login(client, buyer)
     client.post(f"/events/{second}/buy", data={f"qty_{category}": "1"})
-    assert said(client, "does not belong")
+    assert said(client, "bu etkinliğe ait değil")
     client.post(f"/events/{draft}/buy", data={f"qty_{draft_category}": "1"})
-    assert said(client, "not on sale")
+    assert said(client, "Bu etkinliğin biletleri satışta değil")
     run_sql("UPDATE ticket_category SET sales_end = now() - interval '1 minute' WHERE ticket_category_id = %(c)s",
             {"c": category})
     client.post(f"/events/{first}/buy", data={f"qty_{category}": "1"})
-    assert said(client, "not on sale right now")
+    assert said(client, "şu anda satışta değil")
 
 
 def test_deleting_an_unpaid_order_frees_its_seats(client, org, buyer, make_event):  # noqa: F811
@@ -135,7 +135,7 @@ def test_deleting_an_unpaid_order_frees_its_seats(client, org, buyer, make_event
     login(client, buyer)
     order_id = buy(client, event_id, category_id, 2)
     client.post(f"/events/{event_id}/buy", data={f"qty_{category_id}": "1"})
-    assert said(client, "Only 0")
+    assert said(client, "yalnızca 0 bilet kaldı")
     client.post(f"/orders/{order_id}/delete")
     assert one("SELECT 1 FROM ticket_order WHERE order_id = %(o)s", o=order_id) is None
     assert buy(client, event_id, category_id, 2)
@@ -177,9 +177,9 @@ def test_check_in_page_and_messages(client, org, buyer, make_event):  # noqa: F8
 
     login(client, org)
     for event, value, message in (
-        (event_id, "", "Enter a ticket code"), (event_id, "feedfacefeedface", "No ticket with code"),
-        (event_id, cancelled, "is cancelled"), (other_event, code, "not for this event"),
-        (event_id, code, "Checked in"), (event_id, code, "already used"),
+        (event_id, "", "Bir bilet kodu yaz"), (event_id, "feedfacefeedface", "kodlu bilet bulunamadı"),
+        (event_id, cancelled, "kodlu bilet iptal edilmiş"), (other_event, code, "kodlu bilet bu etkinliğe ait değil"),
+        (event_id, code, "Giriş kaydedildi"), (event_id, code, "zaten kullanıldı"),
     ):
         client.post(f"/events/{event}/attendees/check-in", data={"ticket_code": value})
         assert said(client, message), message
@@ -237,7 +237,7 @@ def test_event_create_edit_publish_delete(client, org, make_event):  # noqa: F81
         client.post(f"{url}/publish")
         assert row()[1] == "published"
         client.post(f"{url}/publish")
-        assert said(client, "could not be published")
+        assert said(client, "Etkinlik yayınlanamadı")
         assert client.get("/organizer/events?status=published").status_code == 200
         client.post(f"{url}/delete")
         assert row() is None
@@ -251,12 +251,12 @@ def test_event_edit_respects_ticket_rules(client, org, make_event):  # noqa: F81
     add_category(event_id, quota=50)
     login(client, org)
     page = client.post(f"/organizer/events/{event_id}/edit", data=event_form(small_venue))
-    assert "is smaller than" in page.get_data(as_text=True)
+    assert "toplam bilet kotasından (50) düşük" in page.get_data(as_text=True)
     early = datetime.now(LOCAL) + timedelta(minutes=5)
     venue_id = one("SELECT venue_id FROM event WHERE event_id = %(e)s", e=event_id)[0]
     page = client.post(f"/organizer/events/{event_id}/edit", data=event_form(
         venue_id, start_datetime=early.strftime("%Y-%m-%dT%H:%M")))
-    assert "latest ticket sales end" in page.get_data(as_text=True)
+    assert "son bilet satışı bitmeden başlayamaz" in page.get_data(as_text=True)
 
 
 def test_event_access_rules(client, org, admin, buyer, make_event, make_user, make_profile):  # noqa: F811
@@ -268,7 +268,7 @@ def test_event_access_rules(client, org, admin, buyer, make_event, make_user, ma
     login(client, rival)
     assert client.get(f"/organizer/events/{draft}/edit").status_code == 403
     client.post(f"/organizer/events/{draft}/cancel")
-    assert said(client, "could not be cancelled")
+    assert said(client, "Etkinlik iptal edilemedi")
     login(client, buyer)
     assert client.get(f"/organizer/events/{draft}/edit").status_code == 403
     login(client, org)
@@ -310,7 +310,7 @@ def test_ticket_category_create_edit_delete(client, org, make_event):  # noqa: F
     assert one("SELECT count(*) FROM ticket_category WHERE event_id = %(e)s", e=event_id) == (0,)
 
     assert client.post(url, data=category_form(start)).status_code == 302
-    assert "already has a ticket category" in client.post(
+    assert "adlı bir bilet türü zaten var" in client.post(
         url, data=category_form(start)).get_data(as_text=True)
     category_id = one("SELECT ticket_category_id FROM ticket_category WHERE event_id = %(e)s", e=event_id)[0]
     edit = f"{url}/{category_id}/edit"
@@ -322,7 +322,7 @@ def test_ticket_category_create_edit_delete(client, org, make_event):  # noqa: F
     assert one("SELECT price::text, quota FROM ticket_category WHERE ticket_category_id = %(c)s",
                c=category_id) == ("300.50", 20)
     add_category(event_id, name="Student")
-    assert "already has" in client.post(edit, data=category_form(start, name="Student")).get_data(as_text=True)
+    assert "adlı bir bilet türü zaten var" in client.post(edit, data=category_form(start, name="Student")).get_data(as_text=True)
     client.post(f"{url}/{category_id}/delete")
     assert one("SELECT 1 FROM ticket_category WHERE ticket_category_id = %(c)s", c=category_id) is None
 
@@ -336,7 +336,7 @@ def test_sold_category_keeps_its_tickets(client, org, buyer, make_event):  # noq
     url = f"/events/{event_id}/tickets/{category_id}"
     client.post(f"{url}/edit", data=category_form(NOW + timedelta(hours=2), quota="2"))
     client.post(f"{url}/delete")
-    assert said(client, "cannot be deleted")
+    assert said(client, "Bilet türü silinemedi")
     assert one("SELECT quota FROM ticket_category WHERE ticket_category_id = %(c)s", c=category_id) == (50,)
     assert client.get("/organizer/sales").status_code == 200
 
@@ -353,7 +353,7 @@ def test_venue_create_edit_delete(client, org, make_event):  # noqa: F811
     client.post("/venues/new", data=form)
     venue_id = one("SELECT venue_id FROM venue WHERE name = %(n)s", n=name)[0]
     try:
-        assert "already exists" in client.post("/venues/new", data=form).get_data(as_text=True)
+        assert "adlı mekân bu şehirde zaten var" in client.post("/venues/new", data=form).get_data(as_text=True)
         assert name in client.get(f"/venues?q={name}&city=İstanbul&mine=1").get_data(as_text=True)
         edit = f"/venues/{venue_id}/edit"
         assert client.get(edit).status_code == 200
@@ -367,9 +367,9 @@ def test_venue_create_edit_delete(client, org, make_event):  # noqa: F811
     event_id, used = make_event(org, capacity=100)
     add_category(event_id, quota=50)
     page = client.post(f"/venues/{used}/edit", data=form | {"capacity": "49"})
-    assert "Capacity cannot be lower" in page.get_data(as_text=True)
+    assert "yaklaşan bir etkinliğin toplam bilet kotasından düşük olamaz" in page.get_data(as_text=True)
     client.post(f"/venues/{used}/delete")
-    assert said(client, "cannot be deleted")
+    assert said(client, "Mekân silinemedi")
 
 
 # ---------------------------------------------------------------- FR-14 categories
@@ -395,10 +395,10 @@ def test_category_create_edit_delete(client, admin):
         client.post(f"{url}/{category_id}/delete")
         assert one("SELECT 1 FROM category WHERE category_id = %(c)s", c=category_id) is None
         client.post(f"{url}/{category_id}/delete")
-        assert said(client, "was not found")
+        assert said(client, "numaralı kategori bulunamadı")
         used = one("SELECT min(category_id) FROM event")[0]
         client.post(f"{url}/{used}/delete")
-        assert said(client, "used by at least one event")
+        assert said(client, "en az bir etkinlikte kullanıldığı için")
         assert client.get(f"{url}/999999999/edit").status_code == 404
     finally:
         run_sql("DELETE FROM category WHERE name = %(n)s", {"n": name})
@@ -420,7 +420,7 @@ def test_favorites(client, org, buyer, make_event):  # noqa: F811
     for bad in ("a\x00b", "x" * 5000):
         client.post(f"/favorites/{favorite_id}/note", data={"notes": bad})
     client.post("/favorites/999999999/note", data={"notes": "x"})
-    assert said(client, "Favorite not found")
+    assert said(client, "Favori bulunamadı")
     client.post(f"/favorites/{favorite_id}/note", data={"notes": "Ön sıra"})
     assert "Ön sıra" in client.get("/favorites").get_data(as_text=True)
 
@@ -442,7 +442,7 @@ def test_follow_and_unfollow(client, org, buyer):
     assert one("SELECT count(*) FROM follow WHERE user_id = %(u)s", u=buyer) == (0,)
     login(client, org)
     client.post(f"/organizers/{org}/follow")
-    assert said(client, "cannot follow your own")
+    assert said(client, "Kendi organizatör profilini takip edemezsin")
 
 
 # ---------------------------------------------------------------- FR-07 application
@@ -451,29 +451,29 @@ def test_organizer_application_pages(client, buyer, admin):
     login(client, buyer)
     assert client.get("/organizers/me").status_code == 200
     client.post("/organizers/me/edit", data={"display_name": "Nobody"})
-    assert said(client, "No organizer profile")
+    assert said(client, "organizatör profili bulunamadı")
     client.post("/organizers/apply", data={"display_name": " "})
     client.post("/organizers/apply", data={"display_name": "Pytest", "contact_email": "not-an-email"})
     assert one("SELECT 1 FROM organizer_profile WHERE organizer_id = %(u)s", u=buyer) is None
     client.post("/organizers/apply", data={"display_name": "Pytest"})
     client.post("/organizers/apply", data={"display_name": "Pytest"})
-    assert said(client, "already have")
+    assert said(client, "Zaten bir organizatör profilin")
     for form in ({"display_name": ""}, {"display_name": "Pytest", "contact_email": "bad"},
                  {"display_name": "Pytest 2"}):
         client.post("/organizers/me/edit", data=form)
     assert one("SELECT display_name FROM organizer_profile WHERE organizer_id = %(u)s", u=buyer) == ("Pytest 2",)
     client.post("/organizers/me/withdraw")
     client.post("/organizers/me/withdraw")
-    assert said(client, "Only pending")
+    assert said(client, "Yalnızca bekleyen")
     client.post("/organizers/apply", data={"display_name": "Pytest"})
 
     login(client, admin)
     client.post(f"/admin/organizers/{buyer}/approve")
     client.post(f"/admin/organizers/{buyer}/approve")
-    assert said(client, "could not be approved")
+    assert said(client, "organizatör onaylanamadı")
     client.post(f"/admin/organizers/{buyer}/suspend")
     client.post(f"/admin/organizers/{buyer}/suspend")
-    assert said(client, "could not be suspended")
+    assert said(client, "organizatör askıya alınamadı")
     assert one("SELECT status FROM organizer_profile WHERE organizer_id = %(u)s", u=buyer) == ("suspended",)
 
 
@@ -496,9 +496,9 @@ def test_register_profile_and_password(client):
         client.post("/profile/edit", data={"full_name": "Pytest Değişti", "phone": "+905551112233"})
         assert one("SELECT full_name FROM users WHERE email = %(e)s", e=email) == ("Pytest Değişti",)
 
-        for old, new, confirm, message in (("", "", "", "required"), ("Sifre123!", "a", "b", "do not match"),
-                                           ("wrong", "Yeni123!", "Yeni123!", "incorrect"),
-                                           ("Sifre123!", "Yeni123!", "Yeni123!", "successfully")):
+        for old, new, confirm, message in (("", "", "", "yeni şifre zorunlu"), ("Sifre123!", "a", "b", "Yeni şifreler eşleşmiyor"),
+                                           ("wrong", "Yeni123!", "Yeni123!", "Mevcut şifre yanlış"),
+                                           ("Sifre123!", "Yeni123!", "Yeni123!", "Şifren değiştirildi")):
             client.post("/profile/password", data={"old_password": old, "new_password": new,
                                                    "confirm_password": confirm})
             assert said(client, message)

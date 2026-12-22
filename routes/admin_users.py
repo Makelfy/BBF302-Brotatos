@@ -36,19 +36,19 @@ STATUSES = {"active": True, "inactive": False}
 
 # Result codes from crud/admin_users.py -> (flash category, message).
 MESSAGES = {
-    "ok": ("success", "User updated."),
-    "demoted": ("success", "User updated. Their organizer profile was suspended and ticket sales for "
-                           "their events stopped."),
-    "unchanged": ("info", "Nothing changed: the user already has that value."),
-    "not_found": ("error", "User not found."),
-    "invalid_role": ("error", "Choose one of the roles: user, organizer or admin."),
-    "self": ("error", "You cannot change, deactivate or delete your own account."),
-    "last_admin": ("error", "The last active admin cannot be demoted or deactivated."),
-    "not_verified": ("error", "Only users with a verified organizer profile can get the organizer role."),
-    "forbidden": ("error", "Your admin rights changed; reload the page."),
-    "admin_target": ("error", "Admin accounts cannot be deleted. Change the role first."),
-    "deleted": ("success", "User deleted."),
-    "deactivated": ("info", "The user has orders or events, so the account was deactivated instead of deleted."),
+    "ok": ("success", "Kullanıcı güncellendi."),
+    "demoted": ("success", "Kullanıcı güncellendi. Organizatör profili askıya alındı ve "
+                           "etkinliklerinin bilet satışı durduruldu."),
+    "unchanged": ("info", "Değişiklik yapılmadı: kullanıcı zaten bu durumda."),
+    "not_found": ("error", "Kullanıcı bulunamadı."),
+    "invalid_role": ("error", "Şu rollerden birini seç: Katılımcı, Organizatör veya Yönetici."),
+    "self": ("error", "Kendi hesabını değiştiremez, pasife alamaz veya silemezsin."),
+    "last_admin": ("error", "Son aktif yöneticinin rolü değiştirilemez ve hesabı pasife alınamaz."),
+    "not_verified": ("error", "Organizatör rolü yalnızca organizatör profili onaylı kullanıcılara verilebilir."),
+    "forbidden": ("error", "Yönetici yetkin değişti. Sayfayı yenile."),
+    "admin_target": ("error", "Yönetici hesapları silinemez. Önce rolü değiştir."),
+    "deleted": ("success", "Kullanıcı silindi."),
+    "deactivated": ("info", "Kullanıcının siparişi veya etkinliği olduğu için hesap silinmedi, pasife alındı."),
 }
 
 
@@ -77,7 +77,7 @@ def _back(filters: dict):
 
 
 def _finish(code: str, messages: dict | None = None):
-    category, message = (messages or {}).get(code) or MESSAGES.get(code, ("error", "Unexpected result."))
+    category, message = (messages or {}).get(code) or MESSAGES.get(code, ("error", "Beklenmeyen bir sonuç oluştu."))
     flash(message, category)
     return _back(_filters(request.form))
 
@@ -128,5 +128,5 @@ def deactivate_action(user_id: int):
 @roles_required("admin")
 def delete_action(user_id: int):
     return _finish(delete_user(user_id, current_user()["user_id"]), {
-        "unchanged": ("info", "The user has orders or events and is already deactivated; nothing changed."),
+        "unchanged": ("info", "Kullanıcının siparişi veya etkinliği var ve hesabı zaten pasif. Değişiklik yapılmadı."),
     })

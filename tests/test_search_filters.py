@@ -100,9 +100,9 @@ def test_extreme_prices_do_not_break_the_page(client, event):
 
 
 @pytest.mark.parametrize("filters, message", [
-    ({"date_from": "31.12.2026"}, "Dates must be"),
-    ({"max_price": "abc"}, "maximum price must be"),
-    ({"date_from": "2027-02-02", "date_to": "2027-02-01"}, "start date is after"),
+    ({"date_from": "31.12.2026"}, "Tarih YYYY-AA-GG biçiminde olmalı"),
+    ({"max_price": "abc"}, "En yüksek fiyat 0 veya daha büyük bir sayı olmalı"),
+    ({"date_from": "2027-02-02", "date_to": "2027-02-01"}, "Başlangıç tarihi bitiş tarihinden sonra"),
 ])
 def test_bad_filters_show_a_message(client, filters, message):
     assert message in page(client, **filters)

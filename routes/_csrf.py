@@ -38,4 +38,4 @@ def init_csrf(app: Flask) -> None:
         sent = request.form.get(FIELD, "")
         if expected and secrets.compare_digest(expected.encode(), sent.encode()):
             return None
-        return render_template("error.html", code=403, title="Form Expired", expired=True), 403
+        return render_template("error.html", code=403, title="Formun süresi dolmuş", expired=True), 403

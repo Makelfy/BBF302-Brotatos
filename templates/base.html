@@ -37,7 +37,7 @@
 <header class="site-header container">
   <div class="topbar">
     <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static',filename='img/logo.svg') }}" alt="">yerel.</a>
-    <nav class="main-nav" aria-label="Primary" aria-labelledby="nav-label">
+    <nav class="main-nav" aria-label="Ana menü" aria-labelledby="nav-label">
       <span hidden id="nav-label">Keşfet</span>
       {{ nav('events.list_page','Etkinlikler') }}
       {{ nav('organizers.list_page','Organizatörler') }}
@@ -78,7 +78,7 @@
 </header>
 <main id="main-content" tabindex="-1" class="page container" data-section="{{ request.blueprint or 'home' }}">
   {% for category,message in get_flashed_messages(with_categories=true) %}
-    <div class="flash flash-{{ category }}" lang="en" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
+    <div class="flash flash-{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
   {% endfor %}
   {% block content %}{% endblock %}
 </main>

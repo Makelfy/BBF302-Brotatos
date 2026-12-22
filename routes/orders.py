@@ -29,7 +29,7 @@ from routes._auth import current_user, login_required
 
 orders_bp = Blueprint("orders", __name__)
 
-PAYMENT_LABELS = {"credit_card": "Credit card", "debit_card": "Debit card", "wallet": "Wallet"}
+PAYMENT_LABELS = {"credit_card": "Kredi kartı", "debit_card": "Banka kartı", "wallet": "Cüzdan"}
 
 
 # ---------------------------------------------------------------- c ----------
@@ -45,10 +45,10 @@ def buy_action(event_id: int):
         try:
             category_id, qty = int(field[4:]), int(value or 0)
         except ValueError:
-            flash("Ticket quantities must be whole numbers.", "error")
+            flash("Bilet adedi tam sayı olmalı.", "error")
             return redirect(url_for("events.detail_page", event_id=event_id))
         if qty < 0:
-            flash("Ticket quantities cannot be negative.", "error")
+            flash("Bilet adedi negatif olamaz.", "error")
             return redirect(url_for("events.detail_page", event_id=event_id))
         quantities[category_id] = qty
 
@@ -59,8 +59,8 @@ def buy_action(event_id: int):
         flash(str(exc), "error")
         return redirect(url_for("events.detail_page", event_id=event_id))
 
-    flash(f"Order #{order_id} created and your seats are reserved. "
-          f"Pay within {HOLD_MINUTES} minutes to confirm it.", "success")
+    flash(f"#{order_id} numaralı siparişin oluşturuldu ve biletlerin ayrıldı. "
+          f"Onaylamak için {HOLD_MINUTES} dakika içinde ödeme yap.", "success")
     return redirect(url_for("orders.detail_page", order_id=order_id))
 
 
@@ -92,12 +92,12 @@ def detail_page(order_id: int):
 def pay_action(order_id: int):
     method = request.form.get("payment_method")
     if method not in PAYMENT_METHODS:
-        flash("Choose a payment method.", "error")
+        flash("Bir ödeme yöntemi seç.", "error")
     elif pay_order(order_id, current_user()["user_id"], method):
-        flash(f"Order #{order_id} is paid. Enjoy the event!", "success")
+        flash(f"#{order_id} numaralı siparişin ödendi. İyi eğlenceler!", "success")
     else:
-        flash("This order cannot be paid (already paid or deleted, the payment time is over, "
-              "or the event is no longer on sale).", "error")
+        flash("Bu sipariş ödenemez. Sipariş ödenmiş veya silinmiş, ödeme süresi dolmuş "
+              "ya da etkinliğin bilet satışı bitmiş olabilir.", "error")
     return redirect(url_for("orders.detail_page", order_id=order_id))
 
 
@@ -105,9 +105,9 @@ def pay_action(order_id: int):
 @login_required
 def refund_action(order_id: int):
     if refund_order(order_id, current_user()["user_id"]):
-        flash(f"Order #{order_id} is refunded and its tickets are cancelled.", "success")
+        flash(f"#{order_id} numaralı sipariş iade edildi ve biletleri iptal edildi.", "success")
     else:
-        flash("This order cannot be refunded (not paid, the event has started, or a ticket was used).", "error")
+        flash("Bu sipariş iade edilemez. Ödenmemiş, etkinlik başlamış veya bir bilet kullanılmış olabilir.", "error")
     return redirect(url_for("orders.detail_page", order_id=order_id))
 
 
@@ -116,11 +116,11 @@ def refund_action(order_id: int):
 def rename_ticket_action(order_id: int, ticket_id: int):
     name = (request.form.get("attendee_name") or "").strip()
     if not name or len(name) > 100:
-        flash("The attendee name must be 1-100 characters.", "error")
+        flash("Katılımcı adı 1-100 karakter olmalı.", "error")
     elif rename_ticket(ticket_id, current_user()["user_id"], name):
-        flash("Attendee name updated.", "success")
+        flash("Katılımcı adı güncellendi.", "success")
     else:
-        flash("This ticket cannot be changed (it is used or cancelled).", "error")
+        flash("Bu bilet değiştirilemez (kullanılmış veya iptal edilmiş).", "error")
     return redirect(url_for("orders.detail_page", order_id=order_id))
 
 
@@ -130,9 +130,9 @@ def rename_ticket_action(order_id: int, ticket_id: int):
 @login_required
 def delete_action(order_id: int):
     if delete_pending_order(order_id, current_user()["user_id"]):
-        flash(f"Unpaid order #{order_id} deleted; its seats are free again.", "success")
+        flash(f"Ödenmemiş #{order_id} numaralı sipariş silindi. Biletler yeniden satışa açıldı.", "success")
         return redirect(url_for("orders.list_page"))
-    flash("Only unpaid (pending) orders can be deleted.", "error")
+    flash("Yalnızca ödenmemiş siparişler silinebilir.", "error")
     return redirect(url_for("orders.detail_page", order_id=order_id))
 
 
@@ -173,11 +173,11 @@ def available_page():
 
     # a filter the user typed but we could not read is ignored, with a message.
     if args.get("date_from") and date_from is None or args.get("date_to") and date_to is None:
-        flash("Dates must be in YYYY-MM-DD format; that date filter was ignored.", "error")
+        flash("Tarih YYYY-AA-GG biçiminde olmalı. Bu tarih filtresi uygulanmadı.", "error")
     if args.get("max_price") and max_price is None:
-        flash("The maximum price must be a number of 0 or more; it was ignored.", "error")
+        flash("En yüksek fiyat 0 veya daha büyük bir sayı olmalı. Bu filtre uygulanmadı.", "error")
     if date_from and date_to and date_from > date_to:
-        flash("The start date is after the end date, so no event can match.", "error")
+        flash("Başlangıç tarihi bitiş tarihinden sonra olduğu için hiçbir etkinlik eşleşmez.", "error")
 
     cancel_expired_orders()  # so the seats of expired orders are counted as free
     events = list_events_with_tickets_left(city, district, keyword, category_id,
