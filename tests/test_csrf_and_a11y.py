@@ -64,5 +64,13 @@ def test_page_language_skip_link_and_flash_roles(client):
     token = TOKEN.search(page)[1]
     page = client.post("/logout", data={"csrf_token": token}, follow_redirects=True).get_data(as_text=True)
     assert re.search(r'class="flash flash-info" role="status"', page)
-    css = client.get("/static/yerel.css").get_data(as_text=True)
+    css = client.get("/static/brotatos.css").get_data(as_text=True)
     assert "prefers-reduced-motion: reduce" in css
+
+
+def test_every_page_carries_the_brotatos_name(client):
+    for path in ("/", "/login", "/register", "/events", "/organizers", "/tickets/available", "/no-such-page"):
+        html = client.get(path).get_data(as_text=True)
+        title = html.split("<title>")[1].split("</title>")[0]
+        assert "Brotatos" in title, path
+        assert "yerel." not in html, path

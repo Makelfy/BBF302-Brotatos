@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>{% block title %}yerel.{% endblock %}</title>
+  <title>{% block title %}Brotatos{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='yerel.css') }}">
-  <script defer src="{{ url_for('static', filename='yerel.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='brotatos.css') }}">
+  <script defer src="{{ url_for('static', filename='brotatos.js') }}"></script>
 </head>
 <body{% if current_user and request.endpoint in ('organizers.list_page','users.profile_page') %} data-resume data-event="{{ url_for('events.detail_page',event_id=0) }}" data-organizer="{{ url_for('organizers.detail_page',organizer_id=0) }}"{% endif %}>
 <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
@@ -36,7 +36,7 @@
 {% endmacro %}
 <header class="site-header container">
   <div class="topbar">
-    <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static',filename='img/logo.svg') }}" alt="">yerel.</a>
+    <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static',filename='img/logo.svg') }}" alt="">Brotatos</a>
     <nav class="main-nav" aria-label="Ana menü" aria-labelledby="nav-label">
       <span hidden id="nav-label">Keşfet</span>
       {{ nav('events.list_page','Etkinlikler') }}
@@ -83,7 +83,7 @@
   {% block content %}{% endblock %}
 </main>
 <footer class="container footer">
-  <a href="{{ url_for('home') }}">yerel. · Brotatos</a>
+  <a href="{{ url_for('home') }}">Brotatos</a>
 </footer>
 </body>
 </html>
