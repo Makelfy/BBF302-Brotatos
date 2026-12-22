@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: brotatos
+          POSTGRES_HOST_AUTH_METHOD: trust # throwaway database, no password needed
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d brotatos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/brotatos
+      FLASK_SECRET_KEY: ci-only-not-a-secret
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+
+      - name: Install packages from uv.lock
+        run: uv sync --locked
+
+      - name: Create the tables
+        run: uv run python db.py
+
+      - name: Create the tables again (the scripts must be repeatable)
+        run: uv run python db.py
+
+      - name: Fill in the sample data
+        run: uv run python -m seed
+
+      - name: Run the tests (fails below 80% coverage)
+        id: tests
+        run: uv run pytest --cov
+
+      - name: Write the coverage table to the job summary
+        if: always() && steps.tests.outcome != 'skipped'
+        run: |
+          echo "## Test coverage" >> "$GITHUB_STEP_SUMMARY"
+          uv run coverage report --format=markdown --fail-under=0 >> "$GITHUB_STEP_SUMMARY"
