@@ -43,6 +43,11 @@
         {% endif %}
       </p>
 
+      {% if profile.status == 'rejected' %}
+        <p>Başvurun {{ profile.rejected_at.strftime('%d.%m.%Y') }} tarihinde reddedildi.
+          {% if profile.rejection_reason %}<strong>Neden:</strong> {{ profile.rejection_reason }}{% endif %}</p>
+      {% endif %}
+
       <form method="post" action="{{ url_for('organizers.edit_own_action') }}">
         <label for="display_name">Görünen ad *</label>
         <input id="display_name" name="display_name" type="text" maxlength="100" value="{{ profile.display_name }}" required />

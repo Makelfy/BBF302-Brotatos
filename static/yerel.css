@@ -793,7 +793,7 @@ summary {cursor:pointer}
 .card,.flash {padding:clamp(16px,3vw,32px);margin:20px 0;border:1px solid var(--line);border-radius:12px;background:white;overflow:auto}
 .card:has(>form>label[for=name]),.card:has(>form>label[for=password]) {max-width:720px;margin:24px auto}
 .flash,.badge {background:var(--success)}
-.flash-error,.badge-cancelled,.badge-refunded,.badge-suspended,.btn-danger {background:#fceae5;color:#8d3429}
+.flash-error,.badge-cancelled,.badge-refunded,.badge-suspended,.badge-rejected,.btn-danger {background:#fceae5;color:#8d3429}
 .muted,small {color:var(--muted)}
 button:not(.btn) {min-height:42px;border:1px solid var(--line);border-radius:7px;padding:9px 14px;font-weight:600}
 button:not([class]) {background:var(--lime)}

@@ -4,7 +4,7 @@ Responsible member: Ömer Faruk Demir.
 Milestone 2, section 8 (all FR-07):
   C  Apply to become an organizer   (Registered User)
   R  List pending applications      (Admin)
-  U  Approve or suspend an organizer (Admin)
+  U  Approve, reject or suspend an organizer (Admin)
   U  Edit own organizer profile     (Organizer)
   D  Withdraw an application        (Registered User, only while 'pending')
 
@@ -19,6 +19,7 @@ from db import get_connection
 PROFILE_COLUMNS = """
     op.organizer_id, op.display_name, op.bio, op.contact_email, op.website,
     op.status, op.applied_at, op.verified_at, op.verified_by,
+    op.rejected_at, op.rejected_by, op.rejection_reason,
     u.full_name AS user_full_name, u.email AS user_email, u.role AS user_role,
     v.full_name AS verified_by_name
 """
@@ -125,7 +126,8 @@ def approve_organizer(organizer_id: int, admin_id: int) -> bool:
     """Admin action (FR-07). In one transaction: verify that admin_id is an
     active admin, set status = 'verified', verified_at = now() and
     verified_by = admin_id, and set users.role = 'organizer'.
-    Returns True if a pending/suspended profile was verified."""
+    A rejected application can also be approved later; its rejected_* columns
+    are kept as history. Returns True if the profile was verified."""
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             """
@@ -134,7 +136,7 @@ def approve_organizer(organizer_id: int, admin_id: int) -> bool:
                 verified_at = now(),
                 verified_by = %(admin_id)s
             WHERE organizer_id = %(organizer_id)s
-              AND status IN ('pending', 'suspended')
+              AND status IN ('pending', 'suspended', 'rejected')
               AND EXISTS (
                   SELECT 1
                   FROM users
@@ -161,14 +163,43 @@ def approve_organizer(organizer_id: int, admin_id: int) -> bool:
         return True
 
 
+def reject_organizer(organizer_id: int, admin_id: int, reason: str | None = None) -> bool:
+    """Admin action (FR-07). Turn down a pending application: status = 'rejected'
+    with who, when and (optionally) why. The row is kept, so the decision stays on
+    record and the user cannot apply again. Returns True if a pending application
+    was rejected by an active admin."""
+    sql = """
+        UPDATE organizer_profile
+        SET status = 'rejected',
+            rejected_at = now(),
+            rejected_by = %(admin_id)s,
+            rejection_reason = %(reason)s
+        WHERE organizer_id = %(organizer_id)s
+          AND status = 'pending'
+          AND EXISTS (
+              SELECT 1
+              FROM users
+              WHERE user_id = %(admin_id)s
+                AND role = 'admin'
+                AND is_active = TRUE
+          )
+        RETURNING organizer_id
+    """
+    params = {"organizer_id": organizer_id, "admin_id": admin_id, "reason": _clean_optional(reason)}
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(sql, params)
+        return cur.fetchone() is not None
+
+
 def suspend_organizer(organizer_id: int) -> bool:
-    """Admin action (FR-07). Set organizer_profile.status = 'suspended'.
+    """Admin action (FR-07). Suspend a verified organizer (a pending application is
+    rejected instead).
     Returns True if updated."""
     sql = """
         UPDATE organizer_profile
         SET status = 'suspended'
         WHERE organizer_id = %(organizer_id)s
-          AND status <> 'suspended'
+          AND status = 'verified'
         RETURNING organizer_id
     """
     with get_connection() as conn, conn.cursor() as cur:
