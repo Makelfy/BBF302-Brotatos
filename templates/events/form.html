@@ -44,10 +44,10 @@
       </select>
 
       <label for="start_datetime">Başlangıç (UTC+3) *</label>
-      <input id="start_datetime" name="start_datetime" type="datetime-local" required value="{{ form.get('start_datetime', '') }}" />
+      <input id="start_datetime" name="start_datetime" type="datetime-local" max="2099-12-31T23:59" required value="{{ form.get('start_datetime', '') }}" />
 
       <label for="end_datetime">Bitiş (UTC+3) *</label>
-      <input id="end_datetime" name="end_datetime" type="datetime-local" required value="{{ form.get('end_datetime', '') }}" />
+      <input id="end_datetime" name="end_datetime" type="datetime-local" max="2099-12-31T23:59" required value="{{ form.get('end_datetime', '') }}" />
 
       <label for="description">Açıklama</label>
       <textarea id="description" name="description" rows="4">{{ form.get('description', '') }}</textarea>

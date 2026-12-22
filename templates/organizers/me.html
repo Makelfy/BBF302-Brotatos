@@ -10,16 +10,16 @@
 
       <form method="post" action="{{ url_for('organizers.apply_action') }}">{{ csrf_field() }}
         <label for="display_name">Görünen ad *</label>
-        <input id="display_name" name="display_name" type="text" maxlength="100" required />
+        <input id="display_name" name="display_name" type="text" maxlength="100" required value="{{ form.get('display_name', '') }}" />
 
         <label for="bio">Hakkında</label>
-        <textarea id="bio" name="bio" rows="3"></textarea>
+        <textarea id="bio" name="bio" rows="3">{{ form.get('bio', '') }}</textarea>
 
         <label for="contact_email">İletişim e-postası</label>
-        <input id="contact_email" name="contact_email" type="email" maxlength="255" placeholder="info@example.com" />
+        <input id="contact_email" name="contact_email" type="email" maxlength="255" placeholder="info@example.com" value="{{ form.get('contact_email', '') }}" />
 
         <label for="website">Web sitesi</label>
-        <input id="website" name="website" type="url" maxlength="255" placeholder="https://example.com" />
+        <input id="website" name="website" type="url" maxlength="255" placeholder="https://example.com" value="{{ form.get('website', '') }}" />
 
         <div style="margin-top: 1rem;">
           <button type="submit">Başvuru gönder</button>
@@ -53,16 +53,16 @@
 
       <form method="post" action="{{ url_for('organizers.edit_own_action') }}">{{ csrf_field() }}
         <label for="display_name">Görünen ad *</label>
-        <input id="display_name" name="display_name" type="text" maxlength="100" value="{{ profile.display_name }}" required />
+        <input id="display_name" name="display_name" type="text" maxlength="100" value="{{ form.get('display_name', profile.display_name) }}" required />
 
         <label for="bio">Hakkında</label>
-        <textarea id="bio" name="bio" rows="3">{{ profile.bio or '' }}</textarea>
+        <textarea id="bio" name="bio" rows="3">{{ form.get('bio', profile.bio or '') }}</textarea>
 
         <label for="contact_email">İletişim e-postası</label>
-        <input id="contact_email" name="contact_email" type="email" maxlength="255" value="{{ profile.contact_email or '' }}" />
+        <input id="contact_email" name="contact_email" type="email" maxlength="255" value="{{ form.get('contact_email', profile.contact_email or '') }}" />
 
         <label for="website">Web sitesi</label>
-        <input id="website" name="website" type="url" maxlength="255" value="{{ profile.website or '' }}" />
+        <input id="website" name="website" type="url" maxlength="255" value="{{ form.get('website', profile.website or '') }}" />
 
         <div style="margin-top: 1rem;">
           <button type="submit">Değişiklikleri kaydet</button>
