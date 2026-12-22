@@ -1,4 +1,4 @@
-"""NFR-02 CSRF protection and NFR-08 accessibility markup."""
+"""NFR-02 CSRF protection and NFR-03 accessibility markup."""
 import re
 from pathlib import Path
 

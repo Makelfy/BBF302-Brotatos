@@ -39,7 +39,7 @@
         <tr>
           <th>Etkinlik</th>
           <td>
-            <a href="{{ url_for('events.detail_page', event_id=order.event_id) }}">{{ order.event_title }}</a>
+            {% if order.event_status == 'published' %}<a href="{{ url_for('events.detail_page', event_id=order.event_id) }}">{{ order.event_title }}</a>{% else %}{{ order.event_title }}{% endif %}
             {% if order.event_status == 'cancelled' %}<span class="badge badge-cancelled">etkinlik iptal edildi</span>{% endif %}
           </td>
         </tr>
@@ -84,7 +84,7 @@
             <td>{{ t.category_name }}</td>
             <td>{{ money(t.price_paid) }}</td>
             <td>
-              {% if t.status == 'valid' %}
+              {% if t.status == 'valid' and not order.event_started %}
                 <form method="post" action="{{ url_for('orders.rename_ticket_action', order_id=order.order_id, ticket_id=t.ticket_id) }}" class="actions" style="margin: 0;">{{ csrf_field() }}
                   <input type="text" name="attendee_name" aria-label="{{ t.category_name }} bileti {{ loop.index if order.status == 'pending' else t.ticket_code }} için katılımcı adı" value="{{ t.user_name }}" maxlength="100" required />
                   <button type="submit" class="btn-secondary">Kaydet</button>
@@ -94,7 +94,9 @@
               {% endif %}
             </td>
             <td>
-              <span class="badge badge-{{ t.status }}">{{ status_labels.get(t.status, t.status) }}</span>
+              {% if order.status == 'paid' and t.status == 'used' %}<span class="badge badge-paid">Katıldın</span>
+              {% elif order.status == 'paid' and t.status == 'valid' and order.event_ended %}<span class="badge badge-used">Katılmadın</span>
+              {% else %}<span class="badge badge-{{ t.status }}">{{ status_labels.get(t.status, t.status) }}</span>{% endif %}
               {% if t.checked_in_at %}<div class="muted">giriş {{ t.checked_in_at.strftime('%Y-%m-%d %H:%M') }}</div>{% endif %}
             </td>
           </tr>

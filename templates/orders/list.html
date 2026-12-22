@@ -10,13 +10,20 @@
 <article class="ticket-card panel">
   <div class="ticket-top">
     <div><span class="eyebrow">Sipariş #{{ o.order_id }} · {{ o.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
-      <h2><a href="{{ url_for('events.detail_page',event_id=o.event_id) }}">{{ o.event_title }}</a></h2>
+      <h2>{% if o.event_status == 'published' %}<a href="{{ url_for('events.detail_page',event_id=o.event_id) }}">{{ o.event_title }}</a>{% else %}{{ o.event_title }}{% endif %}</h2>
       <strong>{{ o.start_datetime.strftime('%d.%m.%Y · %H:%M') }}</strong>
     </div>
     <span class="badge badge-{{ o.status }}">{{ {'pending':'Ödeme bekliyor','paid':'Ödendi','refunded':'İade edildi','cancelled':'İptal edildi'}.get(o.status,o.status) }}</span>
   </div>
   <div class="order-head">
-    <strong>{{ o.ticket_count }} bilet · {{ money(o.total) }}</strong>
+    <div><strong>{{ o.ticket_count }} bilet · {{ money(o.total) }}</strong>
+      {# FR-03: did I attend? A ticket checked in at the door means yes. #}
+      {% if o.status == 'paid' and o.used_count %}
+        <div><span class="badge badge-paid">Katıldın</span>{% if o.ticket_count > 1 %} <small>{{ o.used_count }}/{{ o.ticket_count }} bilet kullanıldı</small>{% endif %}</div>
+      {% elif o.status == 'paid' and o.event_ended %}
+        <div><span class="badge badge-used">Katılmadın</span></div>
+      {% endif %}
+    </div>
     <a class="btn btn-icon" href="{{ url_for('orders.detail_page',order_id=o.order_id) }}"><img alt="" src="{{ url_for('static',filename='img/ticket.svg') }}">{{ 'Ödemeye geç' if o.status == 'pending' else 'Sipariş detayı' }}</a>
   </div>
 </article>
