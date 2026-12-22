@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from decimal import ROUND_DOWN, Decimal, InvalidOperation
+from decimal import ROUND_DOWN, ROUND_UP, Decimal, InvalidOperation
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
@@ -120,7 +120,7 @@ def rename_ticket_action(order_id: int, ticket_id: int):
     elif rename_ticket(order_id, ticket_id, current_user()["user_id"], name):
         flash("Katılımcı adı güncellendi.", "success")
     else:
-        flash("Bu bilet değiştirilemez (kullanılmış veya iptal edilmiş).", "error")
+        flash("Bu bilet değiştirilemez (kullanılmış veya iptal edilmiş ya da etkinlik başlamış).", "error")
     return redirect(url_for("orders.detail_page", order_id=order_id))
 
 
@@ -145,7 +145,7 @@ def _parse_date(text: str | None) -> date | None:
         return None
 
 
-def _parse_price(text: str | None) -> Decimal | None:
+def _parse_price(text: str | None, rounding: str = ROUND_DOWN) -> Decimal | None:
     try:
         price = Decimal(text) if text else None
     except InvalidOperation:
@@ -153,8 +153,9 @@ def _parse_price(text: str | None) -> Decimal | None:
     if price is None or not price.is_finite() or price < 0:
         return None
     price = min(price, Decimal(10**9))  # a huge number means no price limit
-    # prices have 2 decimals; rounding down never lets in a ticket above the limit.
-    return price.quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    # prices have 2 decimals; rounding a maximum down (a minimum up) never lets in a
+    # ticket outside the limit.
+    return price.quantize(Decimal("0.01"), rounding=rounding)
 
 
 @orders_bp.get("/tickets/available")
@@ -169,19 +170,25 @@ def available_page():
     category_id = int(category) if re.fullmatch(r"[0-9]{1,9}", category) else None
     date_from = _parse_date(args.get("date_from"))
     date_to = _parse_date(args.get("date_to"))
+    min_price = _parse_price(args.get("min_price"), ROUND_UP)
     max_price = _parse_price(args.get("max_price"))
 
     # a filter the user typed but we could not read is ignored, with a message.
     if args.get("date_from") and date_from is None or args.get("date_to") and date_to is None:
         flash("Tarih YYYY-AA-GG biçiminde olmalı. Bu tarih filtresi uygulanmadı.", "error")
+    if args.get("min_price") and min_price is None:
+        flash("En düşük fiyat 0 veya daha büyük bir sayı olmalı. Bu filtre uygulanmadı.", "error")
     if args.get("max_price") and max_price is None:
         flash("En yüksek fiyat 0 veya daha büyük bir sayı olmalı. Bu filtre uygulanmadı.", "error")
     if date_from and date_to and date_from > date_to:
         flash("Başlangıç tarihi bitiş tarihinden sonra olduğu için hiçbir etkinlik eşleşmez.", "error")
 
+    if min_price is not None and max_price is not None and min_price > max_price:
+        flash("En düşük fiyat en yüksek fiyattan büyük olduğu için hiçbir etkinlik eşleşmez.", "error")
+
     cancel_expired_orders()  # so the seats of expired orders are counted as free
     events = list_events_with_tickets_left(city, district, keyword, category_id,
-                                           date_from, date_to, max_price)
+                                           date_from, date_to, max_price, min_price)
     locations = list_event_locations()
     return render_template(
         "orders/available.html",
@@ -195,5 +202,6 @@ def available_page():
         category_id=category_id,
         date_from=date_from.isoformat() if date_from else "",
         date_to=date_to.isoformat() if date_to else "",
+        min_price=args.get("min_price", "") if min_price is not None else "",
         max_price=args.get("max_price", "") if max_price is not None else "",
     )

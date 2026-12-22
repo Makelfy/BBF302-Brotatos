@@ -27,6 +27,7 @@ from crud.organizer_profile import (
     AlreadyApplied,
     apply_organizer,
     approve_organizer,
+    delete_organizer_profile,
     get_organizer_profile,
     get_organizer_public_profile,
     list_organizer_public_events,
@@ -379,4 +380,18 @@ def admin_suspend_action(organizer_id: int):
         flash(f"#{organizer_id} numaralı organizatör askıya alındı. Etkinliklerinin bilet satışı durduruldu.", "success")
     else:
         flash(f"#{organizer_id} numaralı organizatör askıya alınamadı (yalnızca onaylı organizatörler askıya alınabilir).", "error")
+    return redirect(url_for("organizers.admin_queue_page"))
+
+
+@organizers_bp.post("/admin/organizers/<int:organizer_id>/delete")
+@roles_required("admin")
+def admin_delete_action(organizer_id: int):
+    result = delete_organizer_profile(organizer_id, admin_id=_require_user()["user_id"])
+    if result == "deleted":
+        flash(f"#{organizer_id} numaralı organizatör profili silindi. Kullanıcı hesabı duruyor.", "success")
+    elif result == "has_events":
+        flash(f"#{organizer_id} numaralı organizatörün etkinlikleri olduğu için profili silinemez. "
+              "Bunun yerine askıya alabilirsin.", "error")
+    else:
+        flash(f"#{organizer_id} numaralı organizatör profili bulunamadı.", "error")
     return redirect(url_for("organizers.admin_queue_page"))

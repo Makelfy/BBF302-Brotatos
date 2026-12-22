@@ -7,6 +7,7 @@ Milestone 2, section 8 (all FR-07):
   U  Approve, reject or suspend an organizer (Admin)
   U  Edit own organizer profile     (Organizer)
   D  Withdraw an application        (Registered User, only while 'pending')
+  D  Delete an organizer profile    (Admin, only without events)
 
 Complex query (Milestone 2/3, section 9):
   Q-05  Organizer public profile stats (FR-03, FR-07)
@@ -267,6 +268,36 @@ def withdraw_application(organizer_id: int) -> bool:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(sql, {"organizer_id": organizer_id})
         return cur.fetchone() is not None
+
+
+def delete_organizer_profile(organizer_id: int, admin_id: int) -> str:
+    """Admin action (FR-07). Delete an organizer profile that has no events and give
+    the account the role 'user' again, in one transaction. The followers go with it
+    (ON DELETE CASCADE). Returns 'deleted', 'has_events' or 'not_found'."""
+    params = {"organizer_id": organizer_id, "admin_id": admin_id}
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            # Same lock order as approve_organizer (users, then profile).
+            cur.execute("SELECT 1 FROM users WHERE user_id = %(organizer_id)s FOR UPDATE", params)
+            cur.execute(
+                """
+                DELETE FROM organizer_profile
+                WHERE organizer_id = %(organizer_id)s
+                  AND EXISTS (SELECT 1 FROM users
+                              WHERE user_id = %(admin_id)s AND role = 'admin' AND is_active)
+                RETURNING organizer_id
+                """,
+                params,
+            )
+            if cur.fetchone() is None:
+                return "not_found"
+            cur.execute(
+                "UPDATE users SET role = 'user' WHERE user_id = %(organizer_id)s AND role = 'organizer'",
+                params,
+            )
+            return "deleted"
+    except (errors.ForeignKeyViolation, errors.RestrictViolation):  # the second one from PostgreSQL 18
+        return "has_events"
 
 
 # ---------------------------------------------------------------- Q-05 -------

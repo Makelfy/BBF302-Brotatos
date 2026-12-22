@@ -66,7 +66,11 @@ ORDER_SUMMARY = f"""
            sum(t.price_paid) AS total,
            o.created_at + {HOLD_TIME} AS pay_until,
            ({REFUNDABLE}) AS can_refund,
-           ({PAYABLE}) AS can_pay
+           ({PAYABLE}) AS can_pay,
+           -- FR-03, did the user attend: tickets used at the door, and whether the event is over
+           count(*) FILTER (WHERE t.status = 'used') AS used_count,
+           e.start_datetime <= now() AS event_started,
+           (e.status <> 'cancelled' AND e.end_datetime < now()) AS event_ended
     FROM ticket_order o
     JOIN ticket t           ON t.order_id = o.order_id
     JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
@@ -257,7 +261,7 @@ def refund_order(order_id: int, user_id: int) -> bool:
 
 
 def rename_ticket(order_id: int, ticket_id: int, user_id: int, attendee_name: str) -> bool:
-    """change the attendee name on a valid ticket of this order of the user."""
+    """change the attendee name on a valid ticket of this order of the user, until the event starts."""
     sql = """
         UPDATE ticket t
         SET user_name = trim(%(name)s)
@@ -267,6 +271,10 @@ def rename_ticket(order_id: int, ticket_id: int, user_id: int, attendee_name: st
           AND o.order_id = t.order_id
           AND o.user_id = %(user_id)s
           AND t.status = 'valid'
+          AND EXISTS (SELECT 1 FROM ticket_category tc
+                      JOIN event e ON e.event_id = tc.event_id
+                      WHERE tc.ticket_category_id = t.ticket_category_id
+                        AND e.start_datetime > now())
         RETURNING t.ticket_id
     """
     with get_connection() as conn, conn.cursor() as cur:
@@ -355,11 +363,12 @@ def _like_pattern(text: str) -> str:
 def list_events_with_tickets_left(city: str | None = None, district: str | None = None,
                                   keyword: str | None = None, category_id: int | None = None,
                                   date_from: date | None = None, date_to: date | None = None,
-                                  max_price: Decimal | None = None) -> list[dict]:
+                                  max_price: Decimal | None = None,
+                                  min_price: Decimal | None = None) -> list[dict]:
     """Q-08: upcoming published events whose tickets can be bought right now, with the
     lowest price and the number of tickets left. none means no filter.
     keyword searches the title and description; dates are istanbul days (inclusive);
-    with max_price only the categories at or under that price count."""
+    with min_price / max_price only the categories in that price range count."""
     sql = """
         SELECT e.event_id,
                e.title,
@@ -398,6 +407,7 @@ def list_events_with_tickets_left(city: str | None = None, district: str | None 
                OR e.start_datetime >= %(date_from)s::timestamp AT TIME ZONE 'Europe/Istanbul')
           AND (%(date_to)s::date IS NULL
                OR e.start_datetime < (%(date_to)s::date + 1)::timestamp AT TIME ZONE 'Europe/Istanbul')
+          AND (%(min_price)s::numeric IS NULL OR tc.price >= %(min_price)s)
           AND (%(max_price)s::numeric IS NULL OR tc.price <= %(max_price)s)
           AND now() BETWEEN tc.sales_start AND tc.sales_end
           AND tc.quota - COALESCE(s.sold, 0) > 0
@@ -409,7 +419,7 @@ def list_events_with_tickets_left(city: str | None = None, district: str | None 
         "pattern": _like_pattern(keyword) if keyword else None,
         "upper": TR_UPPER, "lower": TR_LOWER,
         "category_id": category_id, "date_from": date_from, "date_to": date_to,
-        "max_price": max_price,
+        "min_price": min_price, "max_price": max_price,
     }
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(sql, params)

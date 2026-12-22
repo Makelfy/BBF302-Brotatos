@@ -94,6 +94,9 @@
                       <button type="submit" class="btn-danger">Askıya al</button>
                     </form>
                   {% endif %}
+                  <form method="post" action="{{ url_for('organizers.admin_delete_action', organizer_id=org.organizer_id) }}">{{ csrf_field() }}
+                    <button type="submit" class="btn-danger" aria-label="{{ org.display_name }} profilini sil">Sil</button>
+                  </form>
                 </div>
               </td>
             </tr>
