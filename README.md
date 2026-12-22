@@ -3,7 +3,7 @@
 **Brotatos** is a web site for finding events, buying tickets and selling them as an organizer.
 
 [![CI](https://github.com/Makelfy/BBF302-Brotatos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Makelfy/BBF302-Brotatos/actions/workflows/ci.yml)
-[![Coverage: 92%](https://img.shields.io/badge/coverage-92%25-brightgreen)](#tests-and-coverage)
+[![Coverage: 96%](https://img.shields.io/badge/coverage-96%25-brightgreen)](#tests-and-coverage)
 ![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-3776AB?logo=python&logoColor=white)
 ![Flask 3](https://img.shields.io/badge/flask-3-000000?logo=flask&logoColor=white)
 ![PostgreSQL 15+](https://img.shields.io/badge/postgresql-15%2B-4169E1?logo=postgresql&logoColor=white)
@@ -41,10 +41,10 @@ Payment is only simulated: no real payment service is connected.
 **Organizer (after an admin approves the application)**
 - Create, edit, publish, cancel and delete events, venues and ticket categories
 - See the attendee list and check tickets in at the door
-- Follow sales, reserved seats, revenue and occupancy on the sales dashboard
+- Follow sales, reserved seats, revenue, occupancy and daily sales on the sales pages
 
 **Admin**
-- Approve, reject or suspend organizers
+- Approve, reject or suspend organizers, delete a profile without events
 - Manage users: search, change role, activate, deactivate, delete
 - Manage categories and see category statistics
 - Manage the events, venues and ticket categories of every organizer
@@ -57,7 +57,9 @@ Browser -> routes/ (Flask pages, role and CSRF checks) -> crud/ (raw SQL) -> Pos
 ```
 
 - The SQL is written by hand and run with psycopg 3. Values are always sent as query parameters.
-- 10 tables. Rules are kept in the database with primary, foreign, unique and check constraints.
+- 10 tables. Rules are kept in the database: primary, foreign, unique and check constraints,
+  one exclusion constraint (no two published events at one venue at the same time) and the triggers in
+  [sql/rules.sql](sql/rules.sql) for rules between tables.
 - 10 complex queries, Q-01 to Q-10. The [team table](#team) shows who wrote which one.
 - Buying tickets is one transaction with a row lock, so a ticket quota cannot be oversold.
 - Passwords are stored as hashes. Every POST form has a CSRF token.
@@ -115,6 +117,9 @@ uv run python app.py
 Open <http://127.0.0.1:5000>. For automatic reload while coding, set `FLASK_DEBUG=1` in `.env`.
 The tables can also be created with `psql "$DATABASE_URL" -f sql/init.sql`.
 
+An older database may have published events that overlap at one venue. Then `db.py` stops; move them with
+`uv run python -m seed.fix_overlaps --apply` and run `db.py` again (without `--apply` it only lists them).
+
 The sample data has 1,000 users, 500 events, 3,000 orders and more than 6,000 tickets.
 It is made with a fixed random seed (302).
 
@@ -142,32 +147,32 @@ With pip, first run `pip install pytest pytest-cov`.
 The run fails if the total coverage is below **80%**. The same tests run in
 [GitHub Actions](.github/workflows/ci.yml) for every pull request, on a new PostgreSQL 17 database.
 
-Result on 22 December 2026: **121 tests passed, 92% coverage** (lines and branches).
+Result on 22 December 2026: **more than 340 tests passed, 96% coverage** (lines and branches).
 
 | Module | Coverage | Module | Coverage |
 | --- | ---: | --- | ---: |
-| `app.py` | 86% | `routes/_auth.py` | 100% |
-| `db.py` | 65% | `routes/_csrf.py` | 100% |
+| `app.py` | 93% | `routes/_auth.py` | 100% |
+| `db.py` | 68% | `routes/_csrf.py` | 100% |
 | `crud/admin_users.py` | 97% | `routes/admin_users.py` | 96% |
 | `crud/attendee.py` | 97% | `routes/categories.py` | 93% |
-| `crud/category.py` | 96% | `routes/events.py` | 96% |
+| `crud/category.py` | 96% | `routes/events.py` | 98% |
 | `crud/event.py` | 100% | `routes/favorites.py` | 99% |
 | `crud/favorite.py` | 95% | `routes/orders.py` | 100% |
-| `crud/follow.py` | 96% | `routes/organizers.py` | 96% |
-| `crud/organizer_profile.py` | 100% | `routes/tickets.py` | 89% |
-| `crud/ticket_category.py` | 93% | `routes/users.py` | 93% |
-| `crud/ticket_order.py` | 100% | `routes/venues.py` | 89% |
-| `crud/users.py` | 49% | **Total** | **92%** |
-| `crud/venue.py` | 92% | | |
-
-`crud/users.py` is low because it still has three functions that no page uses.
+| `crud/follow.py` | 96% | `routes/organizers.py` | 97% |
+| `crud/organizer_profile.py` | 100% | `routes/tickets.py` | 93% |
+| `crud/ticket_category.py` | 93% | `routes/users.py` | 97% |
+| `crud/ticket_order.py` | 99% | `routes/venues.py` | 93% |
+| `crud/users.py` | 100% | **Total** | **96%** |
+| `crud/venue.py` | 97% | `routes/_input.py` | 100% |
 
 What is tested:
 
 - the main flows from page to database: register, buy, pay, refund, check in, create an event
 - who may open and change what, for each role, and suspended organizers
 - the business rules: ticket quota, venue capacity, sales dates, one check-in per ticket
-- transactions: a failed purchase leaves nothing behind, two admins acting at the same time
+- the database rules with plain SQL, without the application
+- transactions: a failed purchase leaves nothing behind, two people acting at the same time
+- SQL injection text in every query parameter and form field
 - search filters, CSRF tokens, form labels and other accessibility markup
 
 ## Project structure
@@ -181,6 +186,7 @@ templates/              Jinja2 templates, all pages share base.html
 static/                 CSS, JavaScript and pictures
 sql/init.sql            creates all tables with psql
 sql/tables/             one SQL file per table
+sql/rules.sql           triggers for the rules between tables
 seed/                   sample data generator, one file per table
 tests/                  pytest tests
 perf/                   speed measurement with 10 times the data

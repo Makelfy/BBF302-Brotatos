@@ -18,6 +18,17 @@ The milestone of an early pull request is not always written in it; those are gr
 - Admins can reject applications (#32); suspended organizers cannot sell or edit (#30, #33)
 - CSRF tokens on every POST form (#34), 80% coverage gate and 92% coverage (#35)
 - ER diagram updated for rejected applications (#37)
+- Unpaid orders are cancelled after 15 minutes, so their seats are free again (#38)
+- Speed measurement repeated with 10 times the data that follows the new rules (#39, #46)
+- All times in Istanbul time (#40) and all messages in Turkish (#41)
+- Lengths, numbers and dates of every form are checked on the server (#42)
+- README with coverage and screenshots, tests run in GitHub Actions (#43)
+- Daily sales page, ticket codes only after payment (#44)
+- Rules between tables are enforced by the database: triggers, stricter checks, no overlapping events (#45)
+- Races, deadlocks and missing checks fixed (#47, #48, #51, #52)
+- The name Brotatos on every page (#49)
+- Lowest price filter, attendance on "my tickets", deleting an organizer profile without events,
+  SQL injection tests, unused code removed (#50)
 
 ## Milestone 3: web application (December 2026)
 

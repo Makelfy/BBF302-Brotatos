@@ -4,12 +4,12 @@ Measured on 22 December 2026 with a local PostgreSQL 17 database filled by `pyth
 
 ## NFR-05: test coverage
 
-`uv run pytest --cov`: **121 tests passed, 92% coverage** (statements and branches of
+`uv run pytest --cov`: **more than 340 tests passed, 96% coverage** (statements and branches of
 `app.py`, `db.py`, `crud/` and `routes/`). The run fails below 80%.
 
 | File | Coverage |
 | --- | --- |
-| app.py | 86% |
+| app.py | 93% |
 | crud/admin_users.py | 97% |
 | crud/attendee.py | 97% |
 | crud/category.py | 96% |
@@ -18,25 +18,23 @@ Measured on 22 December 2026 with a local PostgreSQL 17 database filled by `pyth
 | crud/follow.py | 96% |
 | crud/organizer_profile.py | 100% |
 | crud/ticket_category.py | 93% |
-| crud/ticket_order.py | 100% |
-| crud/users.py | 49% |
-| crud/venue.py | 92% |
-| db.py | 65% |
+| crud/ticket_order.py | 99% |
+| crud/users.py | 100% |
+| crud/venue.py | 97% |
+| db.py | 68% |
 | routes/_auth.py | 100% |
 | routes/_csrf.py | 100% |
+| routes/_input.py | 100% |
 | routes/admin_users.py | 96% |
 | routes/categories.py | 93% |
-| routes/events.py | 96% |
+| routes/events.py | 98% |
 | routes/favorites.py | 99% |
 | routes/orders.py | 100% |
-| routes/organizers.py | 96% |
-| routes/tickets.py | 89% |
-| routes/users.py | 93% |
-| routes/venues.py | 89% |
-| TOTAL | 92% |
-
-`crud/users.py` is low because `list_users`, `change_user_role` and `set_user_active` are not
-used by any page: the admin pages use `crud/admin_users.py`.
+| routes/organizers.py | 97% |
+| routes/tickets.py | 93% |
+| routes/users.py | 97% |
+| routes/venues.py | 93% |
+| TOTAL | 96% |
 
 ## NFR-01: SQL injection input
 
