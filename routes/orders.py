@@ -11,9 +11,11 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 
 from crud.category import list_categories
 from crud.ticket_order import (
+    HOLD_MINUTES,
     PAYMENT_METHODS,
     PurchaseError,
     buy_tickets,
+    cancel_expired_orders,
     delete_pending_order,
     get_order,
     list_event_locations,
@@ -50,13 +52,15 @@ def buy_action(event_id: int):
             return redirect(url_for("events.detail_page", event_id=event_id))
         quantities[category_id] = qty
 
+    cancel_expired_orders()  # their seats can be bought now
     try:
         order_id = buy_tickets(current_user()["user_id"], event_id, quantities)
     except PurchaseError as exc:
         flash(str(exc), "error")
         return redirect(url_for("events.detail_page", event_id=event_id))
 
-    flash(f"Order #{order_id} created and your seats are reserved. Pay to confirm it.", "success")
+    flash(f"Order #{order_id} created and your seats are reserved. "
+          f"Pay within {HOLD_MINUTES} minutes to confirm it.", "success")
     return redirect(url_for("orders.detail_page", order_id=order_id))
 
 
@@ -65,6 +69,7 @@ def buy_action(event_id: int):
 @orders_bp.get("/orders")
 @login_required
 def list_page():
+    cancel_expired_orders()
     orders = list_orders(current_user()["user_id"])
     return render_template("orders/list.html", orders=orders)
 
@@ -72,6 +77,7 @@ def list_page():
 @orders_bp.get("/orders/<int:order_id>")
 @login_required
 def detail_page(order_id: int):
+    cancel_expired_orders()
     order = get_order(order_id, current_user()["user_id"])
     if order is None:  # not found or not this user's
         abort(404)
@@ -90,7 +96,8 @@ def pay_action(order_id: int):
     elif pay_order(order_id, current_user()["user_id"], method):
         flash(f"Order #{order_id} is paid. Enjoy the event!", "success")
     else:
-        flash("This order cannot be paid (already paid, deleted, or the event is no longer on sale).", "error")
+        flash("This order cannot be paid (already paid or deleted, the payment time is over, "
+              "or the event is no longer on sale).", "error")
     return redirect(url_for("orders.detail_page", order_id=order_id))
 
 
@@ -172,6 +179,7 @@ def available_page():
     if date_from and date_to and date_from > date_to:
         flash("The start date is after the end date, so no event can match.", "error")
 
+    cancel_expired_orders()  # so the seats of expired orders are counted as free
     events = list_events_with_tickets_left(city, district, keyword, category_id,
                                            date_from, date_to, max_price)
     locations = list_event_locations()

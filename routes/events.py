@@ -30,6 +30,7 @@ from crud.event import (
 )
 from crud.organizer_profile import get_organizer_profile, list_organizers
 from crud.ticket_category import list_ticket_categories
+from crud.ticket_order import cancel_expired_orders
 from crud.venue import list_venues
 from db import get_connection
 from routes._auth import current_user, login_required, roles_required
@@ -122,6 +123,7 @@ def feed_page():
 @events_bp.get("/events/<int:event_id>")
 def detail_page(event_id: int):
     _sync_completed_events()
+    cancel_expired_orders()  # so the remaining ticket counts are up to date
     event = get_event(event_id)
     if event is None:
         abort(404)

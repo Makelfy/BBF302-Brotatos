@@ -6,6 +6,7 @@ author: nusret yavuz
   u  pay, refund, rename a ticket   FR-04, FR-05
   d  delete an unpaid order         FR-05
   u  cancel orders of a cancelled event (called by crud/event.py)
+  u  cancel unpaid orders after 15 minutes, so their seats are free again   FR-04
   Q-08  events with tickets left, with search filters   FR-01, FR-04
 """
 import secrets
@@ -18,6 +19,10 @@ from db import get_connection
 
 MAX_TICKETS_PER_ORDER = 10
 PAYMENT_METHODS = ("credit_card", "debit_card", "wallet")
+
+# an unpaid order keeps its seats for this long.
+HOLD_MINUTES = 15
+HOLD_TIME = f"interval '{HOLD_MINUTES} minutes'"
 
 # tickets sold in a category (cancelled ones do not count).
 SOLD_COUNT = """
@@ -37,9 +42,11 @@ REFUNDABLE = """
                   AND (e.status = 'cancelled' OR e.start_datetime > now()))
 """
 
-# pending, the event is still published and upcoming, and its organizer is verified.
-PAYABLE = """
+# pending and not expired, the event is still published and upcoming, and its organizer
+# is verified.
+PAYABLE = f"""
     o.status = 'pending'
+    AND o.created_at > now() - {HOLD_TIME}
     AND EXISTS (SELECT 1 FROM ticket t
                 JOIN ticket_category tc ON tc.ticket_category_id = t.ticket_category_id
                 JOIN event e ON e.event_id = tc.event_id
@@ -55,6 +62,7 @@ ORDER_SUMMARY = f"""
            e.event_id, e.title AS event_title, e.start_datetime, e.status AS event_status,
            count(t.ticket_id) AS ticket_count,
            sum(t.price_paid) AS total,
+           o.created_at + {HOLD_TIME} AS pay_until,
            ({REFUNDABLE}) AS can_refund,
            ({PAYABLE}) AS can_pay
     FROM ticket_order o
@@ -228,6 +236,25 @@ def rename_ticket(ticket_id: int, user_id: int, attendee_name: str) -> bool:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(sql, {"ticket_id": ticket_id, "user_id": user_id, "name": attendee_name})
         return cur.fetchone() is not None
+
+
+def cancel_expired_orders() -> int:
+    """cancel the unpaid orders older than HOLD_MINUTES and their tickets in one
+    transaction, so the seats are free again. returns the number of cancelled orders.
+    skip locked: an order that is being paid or deleted right now is left alone."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(f"""
+            UPDATE ticket_order SET status = 'cancelled'
+            WHERE order_id IN (SELECT order_id FROM ticket_order
+                               WHERE status = 'pending' AND created_at <= now() - {HOLD_TIME}
+                               FOR UPDATE SKIP LOCKED)
+            RETURNING order_id
+        """)
+        order_ids = [row[0] for row in cur.fetchall()]
+        if order_ids:
+            cur.execute("UPDATE ticket SET status = 'cancelled' WHERE order_id = ANY(%(ids)s)",
+                        {"ids": order_ids})
+        return len(order_ids)
 
 
 def cancel_orders_of_event(cur, event_id: int) -> None:
