@@ -8,6 +8,8 @@ from conftest import run_sql
 from test_app_flows import admin, buy, buyer, client, one, order_status, org, said  # noqa: F401
 from test_nagehan_tickets_venues import add_category, login, make_event  # noqa: F401
 
+from app import app
+
 
 @pytest.fixture
 def paid_order(client, org, buyer, make_event):  # noqa: F811
@@ -50,15 +52,12 @@ def test_attendance_is_shown_on_my_tickets(client, paid_order):  # noqa: F811
     assert "Katıldın" in detail and "Katılmadın" in detail  # one badge per ticket
 
 
-def test_order_pages_do_not_link_to_a_hidden_event_page(client, paid_order):  # noqa: F811
-    link = f'href="/events/{paid_order["event"]}"'
-    assert all(link in html for html in pages(client, paid_order))
+def test_order_pages_link_to_an_event_only_the_buyer_can_still_open(client, paid_order):  # noqa: F811
+    url = f"/events/{paid_order['event']}"
     paid_order["move"]("-2 days", "-1 day", "completed")
-    # Non-buyers get 404 on completed events; buyers keep read-only access (#47),
-    # while order pages omit the public event link once the event is no longer published.
-    assert app.test_client().get(f"/events/{paid_order['event']}").status_code == 404
-    assert client.get(f"/events/{paid_order['event']}").status_code == 200
-    assert not any(link in html for html in pages(client, paid_order))
+    assert all(f'href="{url}"' in html for html in pages(client, paid_order))
+    assert client.get(url).status_code == 200
+    assert app.test_client().get(url).status_code == 404
 
 
 # ---------------------------------------------------------------- ticket.user_name
@@ -163,4 +162,4 @@ def test_password_managers_and_paste_are_not_blocked(client, buyer):  # noqa: F8
                          (profile, ("current-password", "new-password", "name", "tel"))):
         assert all(f'autocomplete="{token}"' in html for token in tokens)
         assert "onpaste" not in html
-    assert "paste" not in client.get("/static/yerel.js").get_data(as_text=True)
+    assert "paste" not in client.get("/static/brotatos.js").get_data(as_text=True)

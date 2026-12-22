@@ -39,7 +39,7 @@
         <tr>
           <th>Etkinlik</th>
           <td>
-            {% if order.event_status == 'published' %}<a href="{{ url_for('events.detail_page', event_id=order.event_id) }}">{{ order.event_title }}</a>{% else %}{{ order.event_title }}{% endif %}
+            <a href="{{ url_for('events.detail_page', event_id=order.event_id) }}">{{ order.event_title }}</a>
             {% if order.event_status == 'cancelled' %}<span class="badge badge-cancelled">etkinlik iptal edildi</span>{% endif %}
           </td>
         </tr>

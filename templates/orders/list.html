@@ -10,7 +10,7 @@
 <article class="ticket-card panel">
   <div class="ticket-top">
     <div><span class="eyebrow">Sipariş #{{ o.order_id }} · {{ o.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
-      <h2>{% if o.event_status == 'published' %}<a href="{{ url_for('events.detail_page',event_id=o.event_id) }}">{{ o.event_title }}</a>{% else %}{{ o.event_title }}{% endif %}</h2>
+      <h2><a href="{{ url_for('events.detail_page',event_id=o.event_id) }}">{{ o.event_title }}</a></h2>
       <strong>{{ o.start_datetime.strftime('%d.%m.%Y · %H:%M') }}</strong>
     </div>
     <span class="badge badge-{{ o.status }}">{{ {'pending':'Ödeme bekliyor','paid':'Ödendi','refunded':'İade edildi','cancelled':'İptal edildi'}.get(o.status,o.status) }}</span>
