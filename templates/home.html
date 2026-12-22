@@ -1,36 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Homepage | Brotatos{% endblock %}
-
 {% block content %}
-  <div class="card">
-    <h1>Welcome to Brotatos</h1>
-    <p>Local Event Discovery &amp; Ticketing Platform (Flask + PostgreSQL raw SQL).</p>
-    {% if db_status %}
-      <p><strong>Database:</strong> <span class="badge badge-verified">Connected</span> {{ db_status }}</p>
-    {% else %}
-      <p><strong>Database:</strong> <span class="badge badge-suspended">Error</span> {{ db_error }}</p>
-    {% endif %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">Yerel etkinlik rehberi</p>
+    <h1>Şehirde<br>ne var?</h1>
+    <p>Konserden tiyatroya, bir sonraki buluşmanı seç.</p>
+    <a class="btn btn-primary" href="{{ url_for('events.list_page') }}">Etkinlikleri keşfet ↗</a>
   </div>
-
-  <div class="card">
-    <h2>Users &amp; Events (FR-02, FR-06, FR-08)</h2>
-    <ul>
-      <li><a href="{{ url_for('events.list_page') }}">Browse Published Events</a></li>
-      <li><a href="{{ url_for('events.feed_page') }}">My Personalized Event Feed (FR-06, Q-01)</a> <span class="muted">(signed-in users)</span></li>
-      <li><a href="{{ url_for('users.register_page') }}">Register a New Account</a> / <a href="{{ url_for('users.profile_page') }}">My Profile &amp; Password</a></li>
-      <li><a href="{{ url_for('events.manage_page') }}">Manage Events (Create / Edit / Publish / Cancel / Delete)</a> <span class="muted">(organizer or admin)</span></li>
-    </ul>
-  </div>
-
-  <div class="card">
-    <h2>Organizer Profile &amp; Follow CRUD (FR-03, FR-07)</h2>
-    <ul>
-      <li><a href="{{ url_for('organizers.list_page') }}">Browse Verified Organizers &amp; Follower Counts</a> (Follow / Unfollow)</li>
-      <li><a href="{{ url_for('organizers.top_page') }}">Most-Followed Organizers Leaderboard (FR-03, Q-09)</a></li>
-      <li><a href="{{ url_for('organizers.following_page') }}">Organizers I Follow</a> (newest first)</li>
-      <li><a href="{{ url_for('organizers.my_profile_page') }}">Apply / Edit / Withdraw My Organizer Profile</a></li>
-      <li><a href="{{ url_for('organizers.admin_queue_page') }}">Admin Verification Queue</a> <span class="muted">(sign in as admin)</span></li>
-      <li><a href="{{ url_for('organizers.login_page') }}">Sign In</a></li>
-    </ul>
-  </div>
+  <img src="{{ url_for('static',filename='img/concert.jpg') }}" alt="Konser sahnesi">
+</section>
+<a class="btn" href="{{ url_for('organizers.top_page') }}">Popüler organizatörler ↗</a>
+<h2>Bugün ne yapmak istersin?</h2>
+<div class="event-grid">
+{% for label,photo in [('Konser','concert'),('Tiyatro','theatre'),('Atölye','workshop')] %}
+  <a class="panel event-card" href="{{ url_for('events.list_page', category=label) }}">
+    <img src="{{ url_for('static',filename='img/' ~ photo ~ '.jpg') }}" alt="">
+    <div class="body"><h2>{{ label }} ↗</h2></div>
+  </a>
+{% endfor %}
+</div>
 {% endblock %}

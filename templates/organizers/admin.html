@@ -1,20 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Admin Organizer Verification | Brotatos{% endblock %}
+{% block title %}Başvurular · yerel.{% endblock %}
 
 {% block content %}
-  <div class="card">
-    <h1>Pending Organizer Applications</h1>
-    <p class="muted">Ordered oldest application first (<code>ORDER BY applied_at ASC</code>). Approving updates <code>organizer_profile</code> and <code>users.role = 'organizer'</code> in one transaction.</p>
+<p class="breadcrumb">Organizatörler</p>
+  <div class="card workspace-card">
+    <h1>Organizatör başvuruları</h1>
+    <p class="muted">İlk başvuru en üstte. Onaylanan hesaplar etkinlik oluşturabilir.</p>
 
     {% if pending %}
       <table>
         <thead>
           <tr>
-            <th>Applied At</th>
-            <th>Display Name</th>
-            <th>Applicant</th>
-            <th>Contact</th>
-            <th>Actions</th>
+            <th>Başvuru tarihi</th>
+            <th>Görünen ad</th>
+            <th>Başvuran</th>
+            <th>İletişim</th>
+            <th>İşlemler</th>
           </tr>
         </thead>
         <tbody>
@@ -30,10 +31,10 @@
               <td>
                 <div class="actions">
                   <form method="post" action="{{ url_for('organizers.admin_approve_action', organizer_id=app_row.organizer_id) }}">
-                    <button type="submit">Approve</button>
+                    <button type="submit">Onayla</button>
                   </form>
                   <form method="post" action="{{ url_for('organizers.admin_suspend_action', organizer_id=app_row.organizer_id) }}">
-                    <button type="submit" class="btn-danger">Suspend</button>
+                    <button type="submit" class="btn-danger">Askıya al</button>
                   </form>
                 </div>
               </td>
@@ -42,27 +43,29 @@
         </tbody>
       </table>
     {% else %}
-      <p class="muted">No pending applications right now.</p>
+      <p class="muted">Bekleyen başvuru yok.</p>
     {% endif %}
   </div>
 
-  <div class="card">
-    <h2>All Organizer Profiles</h2>
-    <div class="actions" style="margin-bottom: 1rem;" role="group" aria-label="Filter organizer profiles by status">
-      <a class="btn {% if status_filter is not none %}btn-secondary{% endif %}" href="{{ url_for('organizers.admin_queue_page') }}">All</a>
-      {% for st in ('pending', 'verified', 'suspended') %}
-        <a class="btn {% if status_filter != st %}btn-secondary{% endif %}" href="{{ url_for('organizers.admin_queue_page', status=st) }}">{{ st|capitalize }}</a>
+  <div class="card workspace-card">
+    <h2>Organizatör hesapları</h2>
+    {% if status_filter is defined %}
+    <div class="actions filter-summary" role="group" aria-label="Organizatörleri duruma göre filtrele">
+      {% for key, label in [(none,'Tümü'),('pending','Beklemede'),('verified','Onaylı'),('suspended','Askıda')] %}
+        <a class="btn{% if key == status_filter %} btn-dark{% endif %}" {% if key == status_filter %}aria-current="page"{% endif %}
+           href="{{ url_for('organizers.admin_queue_page',status=key) }}">{{ label }}</a>
       {% endfor %}
     </div>
+    {% endif %}
     {% if all_profiles %}
       <table>
         <thead>
           <tr>
             <th>ID</th>
-            <th>Display Name</th>
-            <th>User</th>
-            <th>Status</th>
-            <th>Actions</th>
+            <th>Görünen ad</th>
+            <th>Kullanıcı</th>
+            <th>Durum</th>
+            <th>İşlemler</th>
           </tr>
         </thead>
         <tbody>
@@ -75,17 +78,17 @@
                 </a>
               </td>
               <td>{{ org.user_full_name }} <span class="muted">({{ org.user_email }})</span></td>
-              <td><span class="badge badge-{{ org.status }}">{{ org.status }}</span></td>
+              <td><span class="badge badge-{{ org.status }}">{{ status_labels.get(org.status, org.status) }}</span></td>
               <td>
                 <div class="actions">
                   {% if org.status != 'verified' %}
                     <form method="post" action="{{ url_for('organizers.admin_approve_action', organizer_id=org.organizer_id) }}">
-                      <button type="submit">Approve</button>
+                      <button type="submit">Onayla</button>
                     </form>
                   {% endif %}
                   {% if org.status != 'suspended' %}
                     <form method="post" action="{{ url_for('organizers.admin_suspend_action', organizer_id=org.organizer_id) }}">
-                      <button type="submit" class="btn-danger">Suspend</button>
+                      <button type="submit" class="btn-danger">Askıya al</button>
                     </form>
                   {% endif %}
                 </div>
@@ -95,7 +98,7 @@
         </tbody>
       </table>
     {% else %}
-      <p class="muted">No organizer profiles exist yet.</p>
+      <p class="muted">Bu görünümde organizatör bulunamadı.</p>
     {% endif %}
   </div>
 {% endblock %}
