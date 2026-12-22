@@ -175,9 +175,9 @@ unless stated otherwise.
 | ------------- | ------------ | --- | --------------------------------------------------------- |
 | user_id       | INT          | PK  | identity                                                  |
 | email         | VARCHAR(255) | UK  | NOT NULL, `email = lower(email)`, format check            |
-| password_hash | VARCHAR(255) |     | NOT NULL (salted hash, NFR-02)                            |
+| password_hash | VARCHAR(255) |     | NOT NULL, not empty (salted hash, NFR-02)                 |
 | full_name     | VARCHAR(100) |     | NOT NULL, not blank                                       |
-| phone         | VARCHAR(20)  |     | NULL                                                      |
+| phone         | VARCHAR(20)  |     | NULL, format check (7–19 digits, spaces, `( ) -`, may start with +) |
 | role          | VARCHAR(20)  |     | NOT NULL, DEFAULT 'user', IN ('user','organizer','admin') |
 | is_active     | BOOLEAN      |     | NOT NULL, DEFAULT TRUE                                    |
 | created_at    | TIMESTAMPTZ  |     | NOT NULL, DEFAULT now()                                   |
@@ -189,14 +189,14 @@ unless stated otherwise.
 | organizer_id  | INT          | PK, FK → users(user_id) | ON DELETE CASCADE (not identity: same value as the user)           |
 | display_name  | VARCHAR(100) |                         | NOT NULL, not blank                                                |
 | bio           | TEXT         |                         | NULL                                                               |
-| contact_email | VARCHAR(255) |                         | NULL                                                               |
-| website       | VARCHAR(255) |                         | NULL                                                               |
+| contact_email | VARCHAR(255) |                         | NULL, format check                                                 |
+| website       | VARCHAR(255) |                         | NULL, must start with http:// or https://                          |
 | status        | VARCHAR(20)  |                         | NOT NULL, DEFAULT 'pending', IN ('pending','verified','suspended','rejected') |
 | applied_at    | TIMESTAMPTZ  |                         | NOT NULL, DEFAULT now()                                            |
-| verified_at   | TIMESTAMPTZ  |                         | NULL                                                               |
-| verified_by   | INT          | FK → users(user_id)     | NULL, ON DELETE SET NULL                                           |
-| rejected_at   | TIMESTAMPTZ  |                         | NULL; required while status = 'rejected'                           |
-| rejected_by   | INT          | FK → users(user_id)     | NULL, ON DELETE SET NULL                                           |
+| verified_at   | TIMESTAMPTZ  |                         | NULL; set exactly while verified or suspended; >= applied_at       |
+| verified_by   | INT          | FK → users(user_id)     | NULL, ON DELETE SET NULL; an admin, never the applicant            |
+| rejected_at   | TIMESTAMPTZ  |                         | NULL; required while status = 'rejected', NULL while pending; >= applied_at |
+| rejected_by   | INT          | FK → users(user_id)     | NULL, ON DELETE SET NULL; an admin, never the applicant            |
 | rejection_reason | VARCHAR(500) |                      | NULL                                                               |
 
 Rules: verifying sets `status = 'verified'`, `verified_at`, `verified_by` **and**
@@ -232,7 +232,8 @@ tickets at the door.
 | capacity   | INT          |                     | NOT NULL, CHECK > 0      |
 | created_at | TIMESTAMPTZ  |                     | NOT NULL, DEFAULT now()  |
 
-Rules: UNIQUE (name, city).
+Rules: one venue per name and city, ignoring letter case (unique index
+`venue_name_city_lower_uq`; I, İ, ı and i count as the same letter).
 
 ### 5. event — Bahadır Karadağ
 
@@ -249,6 +250,9 @@ Rules: UNIQUE (name, city).
 | status         | VARCHAR(20)  |                                      | NOT NULL, DEFAULT 'draft', IN ('draft','published','cancelled','completed') |
 | created_at     | TIMESTAMPTZ  |                                      | NOT NULL, DEFAULT now()                                                     |
 
+Rules: no double booking. The exclusion constraint `event_venue_no_overlap` refuses two
+published events that overlap at the same venue; one may start when the other ends.
+
 ### 6. ticket_category — Nagehan Raziye Dinç
 
 | Column             | Type          | Key                  | Constraints                            |
@@ -261,9 +265,10 @@ Rules: UNIQUE (name, city).
 | sales_start        | TIMESTAMPTZ   |                      | NOT NULL                               |
 | sales_end          | TIMESTAMPTZ   |                      | NOT NULL, CHECK > sales_start          |
 
-Rules: UNIQUE (event_id, name). **Remaining tickets are derived, not stored:**
+Rules: one category per event and name, ignoring letter case (unique index
+`ticket_category_event_name_lower_uq`). **Remaining tickets are derived, not stored:**
 `quota − COUNT(ticket WHERE status <> 'cancelled')`. Lowering `quota` below the sold
-count is rejected by the application (M1 CRUD note).
+count is rejected (M1 CRUD note; trigger rule `ticket_quota`).
 
 ### 7. ticket_order — Muhammed Nusret Yavuz
 
@@ -279,7 +284,7 @@ count is rejected by the application (M1 CRUD note).
 
 Rules: two-way CHECKs `(status IN ('paid', 'refunded')) = (paid_at IS NOT NULL)`,
 `(payment_method IS NOT NULL) = (paid_at IS NOT NULL)`, and
-`(status = 'refunded') = (refunded_at IS NOT NULL)`.
+`(status = 'refunded') = (refunded_at IS NOT NULL)`; `created_at <= paid_at <= refunded_at`.
 
 ### 8. ticket — Muhammed Nusret Yavuz
 
@@ -288,7 +293,7 @@ Rules: two-way CHECKs `(status IN ('paid', 'refunded')) = (paid_at IS NOT NULL)`
 | ticket_id          | INT           | PK                                       | identity                                                   |
 | order_id           | INT           | FK → ticket_order(order_id)              | NOT NULL, ON DELETE CASCADE                                |
 | ticket_category_id | INT           | FK → ticket_category(ticket_category_id) | NOT NULL, ON DELETE RESTRICT                               |
-| ticket_code        | VARCHAR(16)   | UK                                       | NOT NULL (random, e.g. `secrets.token_hex(8)`)             |
+| ticket_code        | VARCHAR(16)   | UK                                       | NOT NULL, 8–16 letters and digits (random, `secrets.token_hex(8)`) |
 | price_paid         | NUMERIC(10,2) |                                          | NOT NULL, CHECK >= 0 (price at purchase time)              |
 | user_name          | VARCHAR(100)  |                                          | NOT NULL                                                   |
 | status             | VARCHAR(20)   |                                          | NOT NULL, DEFAULT 'valid', IN ('valid','used','cancelled') |
@@ -296,6 +301,7 @@ Rules: two-way CHECKs `(status IN ('paid', 'refunded')) = (paid_at IS NOT NULL)`
 
 Rules: two-way CHECK `(status = 'used') = (checked_in_at IS NOT NULL)`. Purchase (FR-04) locks the `event` row with
 `SELECT ... FOR UPDATE` before checking each category's remaining quota, so two buyers cannot oversell.
+The trigger rule `ticket_quota` enforces the same for every other INSERT.
 
 ### 9. follow — Ömer Faruk Demir
 
@@ -319,6 +325,55 @@ Rules: UNIQUE (user_id, organizer_id); CHECK `user_id <> organizer_id` (no self-
 | created_at  | TIMESTAMPTZ  |                      | NOT NULL, DEFAULT now()        |
 
 Rules: UNIQUE (user_id, event_id).
+
+## Rules between tables
+
+A CHECK only sees one row, so rules that compare a row with other rows or with its old
+values are triggers in [sql/rules.sql](sql/rules.sql). The application checks them first and shows a
+Turkish message; the database refuses the change on every other path (psql, a script, a
+forgotten check). A violation is a `check_violation` error with the rule's name.
+[tests/test_db_rules.py](tests/test_db_rules.py) breaks each rule with plain SQL.
+
+Status changes that the database accepts (everything else is refused by the rule `<table>_status_flow`):
+
+| Table               | Allowed changes                                                                                      |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `event`             | draft → published, draft → cancelled, published → cancelled, published → completed                   |
+| `ticket_order`      | pending → paid, pending → cancelled, paid → refunded                                                 |
+| `ticket`            | valid → used, valid → cancelled                                                                      |
+| `organizer_profile` | pending → verified, pending → rejected, rejected → verified, verified → suspended, suspended → verified |
+
+| Rule                                 | Meaning                                                                                      |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `organizer_profile_decider_admin`    | Only an admin verifies or rejects an organizer                                               |
+| `users_organizer_verified`           | The role `organizer` is given only to a user with a verified profile                         |
+| `follow_organizer_approved`          | A pending or rejected applicant cannot be followed                                           |
+| `favorite_event_public`              | A draft event cannot be a favorite                                                           |
+| `event_organizer_verified`           | Creating and publishing an event need a verified organizer                                   |
+| `event_completed_after_end`          | An event is completed only after its end time                                                |
+| `ticket_category_venue_capacity`     | The quotas of an event together fit into its venue (also when the event moves to another venue) |
+| `venue_capacity_upcoming`            | A venue's capacity cannot go below the quotas of an upcoming event                           |
+| `ticket_category_sales_before_event` | Ticket sales end before the event starts (also when the event is moved)                      |
+| `ticket_category_event_fixed`        | A ticket category stays with its event                                                       |
+| `ticket_quota`                       | Tickets that are not cancelled never exceed the quota, also with parallel purchases          |
+| `ticket_order_one_event`             | All tickets of an order are for the same event                                               |
+| `ticket_order_max_tickets`           | An order has at most 10 tickets                                                              |
+| `ticket_order_has_ticket`            | An order has at least one ticket (deferred: checked at COMMIT)                               |
+| `ticket_order_payment_time`          | An unpaid order can be paid only within 15 minutes                                           |
+| `ticket_matches_order`               | Only tickets of a paid order are used; tickets are cancelled exactly with their order        |
+| `ticket_purchase_fixed`              | Order, category, code and price of a sold ticket do not change                               |
+| `ticket_order_user_fixed`            | An order stays with its buyer                                                                |
+| `ticket_order_delete_pending`        | Only unpaid orders can be deleted; the others are records of a sale                          |
+| `ticket_delete_pending`              | Tickets are deleted only together with their unpaid order                                    |
+
+A refund or cancellation of an order cancels its valid tickets in the same statement
+(trigger `ticket_order_cancels_tickets`). If an event is cancelled after some guests were
+checked in, their tickets stay `used` as a record and the order is refunded.
+
+Still checked only by the application, because they depend on the moment of the action or on
+who does it: ownership and roles, the sales period of a category (`sales_start`–`sales_end`),
+a new event must start in the future, refunds only before the event starts, check-in times,
+and at least one active admin.
 
 ## Changes from Milestone 1 (for Milestone 2 §10.2)
 

@@ -4,7 +4,6 @@
 BEGIN;
 
 \i sql/tables/users.sql
-;
 \i sql/tables/organizer_profile.sql
 \i sql/tables/category.sql
 \i sql/tables/venue.sql
@@ -14,5 +13,6 @@ BEGIN;
 \i sql/tables/follow.sql
 \i sql/tables/favorite.sql
 \i sql/tables/ticket.sql
+\i sql/rules.sql
 
 COMMIT;

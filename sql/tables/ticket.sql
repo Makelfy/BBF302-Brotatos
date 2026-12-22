@@ -3,7 +3,8 @@
 -- ticket_category ve ticket_order üzerinden bulunur.
 -- ticket_code uygulamada üretilir (secrets.token_hex(8)).
 -- Kota aşımı CHECK ile engellenemez (tablolar arası kural): satın alma işlemi
--- event satırını SELECT ... FOR UPDATE ile kilitleyip satılanları sayar.
+-- event satırını SELECT ... FOR UPDATE ile kilitleyip satılanları sayar;
+-- sql/rules.sql içindeki tetikleyici aynı kuralı veritabanında da uygular.
 CREATE TABLE IF NOT EXISTS ticket (
     ticket_id           INT            GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     order_id            INT            NOT NULL REFERENCES ticket_order (order_id) ON DELETE CASCADE,
@@ -15,6 +16,7 @@ CREATE TABLE IF NOT EXISTS ticket (
     checked_in_at       TIMESTAMPTZ,
 
     CONSTRAINT ticket_code_uq          UNIQUE (ticket_code),
+    CONSTRAINT ticket_code_format      CHECK (ticket_code ~ '^[0-9A-Za-z]{8,16}$'),
     CONSTRAINT ticket_price_chk        CHECK (price_paid >= 0),
     CONSTRAINT ticket_user_name_chk    CHECK (length(trim(user_name)) > 0),
     CONSTRAINT ticket_status_chk       CHECK (status IN ('valid', 'used', 'cancelled')),
@@ -27,6 +29,8 @@ CREATE TABLE IF NOT EXISTS ticket (
 ALTER TABLE ticket DROP CONSTRAINT IF EXISTS ticket_checked_in_chk;
 ALTER TABLE ticket ADD CONSTRAINT ticket_checked_in_chk
     CHECK ((status = 'used') = (checked_in_at IS NOT NULL));
+ALTER TABLE ticket DROP CONSTRAINT IF EXISTS ticket_code_format;
+ALTER TABLE ticket ADD CONSTRAINT ticket_code_format CHECK (ticket_code ~ '^[0-9A-Za-z]{8,16}$');
 
 -- Sipariş detayı ve satılan bilet sayımı (kalan kota, satış raporu) için.
 CREATE INDEX IF NOT EXISTS ticket_order_id_idx         ON ticket (order_id);

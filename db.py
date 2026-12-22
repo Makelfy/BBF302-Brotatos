@@ -11,7 +11,8 @@ load_dotenv()
 # Turkey uses UTC+3 all year.
 ISTANBUL = timezone(timedelta(hours=3))
 
-TABLES_DIR = Path(__file__).resolve().parent / "sql" / "tables"
+SQL_DIR = Path(__file__).resolve().parent / "sql"
+TABLES_DIR = SQL_DIR / "tables"
 
 # Ordered by foreign-key dependencies so every referenced table exists first.
 TABLE_ORDER = [
@@ -56,7 +57,8 @@ def get_connection() -> psycopg.Connection:
 
 
 def init_db(strict: bool = False) -> tuple[list[str], list[str]]:
-    """Execute table DDL scripts in dependency order inside a single transaction.
+    """Execute the table scripts in dependency order, then rules.sql (triggers), in a
+    single transaction. Safe to run again on an existing database.
 
     Returns (applied, skipped) lists of filenames.
     """
@@ -74,12 +76,20 @@ def init_db(strict: bool = False) -> tuple[list[str], list[str]]:
                     continue
                 cur.execute(path.read_text(encoding="utf-8"))
                 applied.append(filename)
+            # Triggers for the rules between tables; they need every table.
+            if not skipped:
+                cur.execute((SQL_DIR / "rules.sql").read_text(encoding="utf-8"))
+                applied.append("rules.sql")
 
     return applied, skipped
 
 
 if __name__ == "__main__":
-    applied_files, skipped_files = init_db()
+    try:
+        applied_files, skipped_files = init_db()
+    except psycopg.errors.ExclusionViolation as exc:
+        raise SystemExit(f"Nothing was changed: two published events overlap at one venue.\n{exc}\n"
+                         "Run `python -m seed.fix_overlaps --apply`, then `python db.py` again.") from exc
     print("Applied:", ", ".join(applied_files) or "none")
     if skipped_files:
         print("Skipped (not yet created):", ", ".join(skipped_files))

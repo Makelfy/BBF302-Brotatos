@@ -63,7 +63,7 @@ CITY = "İstanbul"
 INSERT_SQL = """
     INSERT INTO venue (created_by, name, address, district, city, capacity, created_at)
     VALUES (%(created_by)s, %(name)s, %(address)s, %(district)s, %(city)s, %(capacity)s, %(created_at)s)
-    ON CONFLICT (name, city) DO NOTHING
+    ON CONFLICT DO NOTHING
 """
 
 

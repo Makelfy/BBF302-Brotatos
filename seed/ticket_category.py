@@ -37,7 +37,7 @@ DEFAULT_BASE_PRICE = 300
 INSERT_SQL = """
     INSERT INTO ticket_category (event_id, name, price, quota, sales_start, sales_end)
     VALUES (%(event_id)s, %(name)s, %(price)s, %(quota)s, %(sales_start)s, %(sales_end)s)
-    ON CONFLICT (event_id, name) DO NOTHING
+    ON CONFLICT DO NOTHING
 """
 
 
